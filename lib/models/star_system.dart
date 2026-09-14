@@ -43,6 +43,7 @@ class StarSystem {
   final int sector;
   final StarSystemType type;
   final bool isShop;
+  final bool isLocked;
   final String? npcName;
   final String? npcRole;
 
@@ -55,6 +56,7 @@ class StarSystem {
     required this.sector,
     required this.type,
     this.isShop = false,
+    this.isLocked = false,
     this.npcName,
     this.npcRole,
   });
@@ -193,15 +195,16 @@ const kGalaxySystems = <StarSystem>[
     type: StarSystemType.planet,
   ),
 
-  // ── Sector 5 ──────────────────────────────────────────────────────────────
+  // ── Sector 5 — LOCKED ─────────────────────────────────────────────────────
   StarSystem(
     id: 'accordprime',
     name: 'Accord Prime',
-    subtitle: 'Final Objective',
+    subtitle: 'Locked — Mission Objective',
     position: Offset(0.93, 0.50),
     connections: ['kethreach', 'vanguard', 'solune'],
     sector: 5,
     type: StarSystemType.jumpgate,
+    isLocked: true,
     npcName: 'High Director Vale',
     npcRole: 'Accord Command',
   ),

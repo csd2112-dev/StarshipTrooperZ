@@ -448,6 +448,14 @@ class GameState {
       crew.where((c) => c.status == CrewStatus.civilian && c.isAlive).length;
   int get aliveCount => crew.where((c) => c.isAlive).length;
 
+  int get totalUpgradeLevel =>
+      upgrades.hullPlating +
+      upgrades.driveCore +
+      upgrades.medBay +
+      upgrades.crewQuarters +
+      upgrades.weaponsArray +
+      upgrades.researchTerminal;
+
   double get avgLoyalty {
     final alive = crew.where((c) => c.isAlive).toList();
     if (alive.isEmpty) return 0;

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/game_state.dart';
 import '../widgets/starfield_painter.dart';
-import 'galaxy_map_screen.dart';
+import 'onboarding_screen.dart';
 
 // ─── Crew roster pool — player picks 4 from 8 if using custom mode ─────────
 
@@ -135,7 +135,7 @@ class _CharacterCreationState extends State<CharacterCreationScreen>
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (_, a, __) => GalaxyMapScreen(gameState: state),
+        pageBuilder: (_, a, __) => OnboardingScreen(gameState: state),
         transitionsBuilder: (_, anim, __, child) =>
             FadeTransition(opacity: anim, child: child),
         transitionDuration: const Duration(milliseconds: 800),

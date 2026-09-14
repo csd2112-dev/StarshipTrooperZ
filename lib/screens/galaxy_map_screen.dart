@@ -123,7 +123,11 @@ class _GalaxyMapScreenState extends State<GalaxyMapScreen>
         if (sys.id != _currentSystemId &&
             current.connections.contains(sys.id) &&
             !_gs.isConnectionBlocked(_currentSystemId, sys.id)) {
-          _navigateTo(sys);
+          if (sys.isLocked) {
+            _tryEnterLockedSystem(sys);
+          } else {
+            _navigateTo(sys);
+          }
         }
         return;
       }
@@ -138,6 +142,235 @@ class _GalaxyMapScreenState extends State<GalaxyMapScreen>
     _pendingDest = dest;
     setState(() => _isMoving = true);
     _shipCtrl.forward(from: 0);
+  }
+
+  // ── Accord Prime gate check ─────────────────────────────────────────────────
+
+  void _tryEnterLockedSystem(StarSystem sys) {
+    if (sys.id == 'accordprime') _showAccordGateDialog();
+  }
+
+  List<({String label, String req, String val, bool ok})> _accordRequirements() {
+    final hullPct = (_gs.hull / _gs.maxHull * 100).round();
+    return [
+      (label: 'Hull integrity',   req: '≥ 50%',     val: '$hullPct%',                     ok: _gs.hull >= _gs.maxHull * 0.5),
+      (label: 'Crew alive',       req: '≥ 3',        val: '${_gs.aliveCount}',              ok: _gs.aliveCount >= 3),
+      (label: 'Avg crew loyalty', req: '≥ 45',       val: '${_gs.avgLoyalty.round()}',      ok: _gs.avgLoyalty >= 45),
+      (label: 'Avg crew fear',    req: '≤ 65',       val: '${_gs.avgFear.round()}',         ok: _gs.avgFear <= 65),
+      (label: 'Ship upgrades',    req: '≥ 3 total',  val: '${_gs.totalUpgradeLevel} total', ok: _gs.totalUpgradeLevel >= 3),
+    ];
+  }
+
+  void _showAccordGateDialog() {
+    final reqs = _accordRequirements();
+    final allPass = reqs.every((r) => r.ok);
+    final passCount = reqs.where((r) => r.ok).length;
+
+    // Determine failure type for messaging
+    final crewFailed = reqs.any((r) =>
+        (r.label.contains('loyalty') || r.label.contains('fear')) && !r.ok);
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Dialog(
+        backgroundColor: const Color(0xFF040814),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        insetPadding: const EdgeInsets.all(28),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 540),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: allPass
+                  ? const Color(0xFFCC88FF).withAlpha(180)
+                  : const Color(0xFFFF4444).withAlpha(140),
+              width: 1.5,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Header
+              Container(
+                padding: const EdgeInsets.fromLTRB(22, 18, 22, 14),
+                decoration: BoxDecoration(
+                  color: (allPass ? const Color(0xFFCC88FF) : const Color(0xFFFF4444))
+                      .withAlpha(14),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: (allPass ? const Color(0xFFCC88FF) : const Color(0xFFFF4444))
+                          .withAlpha(60),
+                    ),
+                  ),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(
+                        'ACCORD PRIME — APPROACH VECTOR',
+                        style: TextStyle(
+                          fontSize: 8,
+                          letterSpacing: 3,
+                          color: allPass ? const Color(0xFFCC88FF) : const Color(0xFFFF4444),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      const Text('GATE INTEGRITY CHECK',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                    ]),
+                  ),
+                  Column(children: [
+                    Text('$passCount / ${reqs.length}',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: allPass ? const Color(0xFFCC88FF) : const Color(0xFFFF4444),
+                        )),
+                    Text('REQUIREMENTS MET',
+                        style: TextStyle(fontSize: 7, letterSpacing: 2, color: Colors.white.withAlpha(80))),
+                  ]),
+                ]),
+              ),
+
+              // Requirements list
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 16, 22, 4),
+                child: Column(
+                  children: reqs.map((r) {
+                    final c = r.ok ? const Color(0xFF00FF88) : const Color(0xFFFF4444);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(children: [
+                        Text(r.ok ? '✓' : '✗',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c)),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(r.label,
+                            style: TextStyle(fontSize: 12, color: Colors.white.withAlpha(180)))),
+                        Text('required: ${r.req}',
+                            style: TextStyle(fontSize: 10, color: Colors.white.withAlpha(60))),
+                        const SizedBox(width: 12),
+                        Text(r.val,
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c)),
+                      ]),
+                    );
+                  }).toList(),
+                ),
+              ),
+
+              // Failure warning
+              if (!allPass)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 4),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFFFF4444).withAlpha(80)),
+                      color: const Color(0xFFFF4444).withAlpha(8),
+                    ),
+                    child: Text(
+                      crewFailed
+                          ? 'WARNING: Crew psychological profile unstable. Forcing approach risks mutiny and vessel seizure.'
+                          : 'WARNING: Ship structural integrity insufficient. Forcing approach risks catastrophic hull failure.',
+                      style: const TextStyle(fontSize: 11, height: 1.6, color: Colors.white),
+                    ),
+                  ),
+                ),
+
+              // Buttons
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
+                child: Row(children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: Colors.white.withAlpha(60)),
+                        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      child: Text('ABORT',
+                          style: TextStyle(fontSize: 10, letterSpacing: 2, color: Colors.white.withAlpha(100))),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: allPass
+                        ? OutlinedButton(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              final ap = kGalaxySystems.firstWhere((s) => s.id == 'accordprime');
+                              _navigateTo(ap);
+                            },
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFFCC88FF), width: 1.5),
+                              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                            ),
+                            child: const Text('✦  INITIATE APPROACH',
+                                style: TextStyle(fontSize: 11, letterSpacing: 2,
+                                    fontWeight: FontWeight.bold, color: Color(0xFFCC88FF))),
+                          )
+                        : OutlinedButton(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _triggerAccordFailure(crewFailed);
+                            },
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFFFF4444)),
+                              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                            ),
+                            child: const Text('ATTEMPT ANYWAY  →',
+                                style: TextStyle(fontSize: 11, letterSpacing: 2,
+                                    fontWeight: FontWeight.bold, color: Color(0xFFFF4444))),
+                          ),
+                  ),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _triggerAccordFailure(bool isRevolt) {
+    setState(() {
+      if (isRevolt) {
+        // Crew revolt: kill 2 random crew, drain loyalty
+        final alive = _gs.crew.where((c) => c.isAlive).toList()..shuffle();
+        for (int i = 0; i < 2 && i < alive.length; i++) {
+          alive[i].isAlive = false;
+        }
+        for (final c in _gs.crew) {
+          c.loyalty = (c.loyalty - 40).clamp(0, 100);
+          c.fear = (c.fear + 40).clamp(0, 100);
+        }
+        _gs.hull = (_gs.hull * 0.4).round(); // partial hull damage in the chaos
+        _gs.addLog('CREW REVOLT: Unauthorized approach to Accord Prime triggered a mutiny. '
+            'Control of the vessel lost. Two crew killed in the uprising.');
+      } else {
+        // Structural failure: hull destroyed
+        _gs.hull = 0;
+        _gs.fuel = 0;
+        _gs.oxygen = ((_gs.oxygen) * 0.1).round();
+        _gs.addLog('STRUCTURAL FAILURE: Hull collapsed during approach to Accord Prime. '
+            'Ship systems critical. All hands lost.');
+      }
+    });
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => _AccordFailureDialog(
+        isRevolt: isRevolt,
+        onMainMenu: () {
+          Navigator.pop(ctx);
+          _goToTitle();
+        },
+      ),
+    );
   }
 
   void _onArrival(StarSystem dest) {
@@ -1054,24 +1287,39 @@ class GalaxyMapPainter extends CustomPainter {
   void _drawNode(Canvas canvas, StarSystem sys, Size size, Set<String> reachable) {
     final pos = sys.pixelPos(size);
     final isCurrent   = sys.id == currentSystemId;
-    final isReachable = reachable.contains(sys.id);
+    final isReachable = reachable.contains(sys.id) && !sys.isLocked;
     final isVisited   = visitedIds.contains(sys.id);
     final isFinal     = sys.id == 'accordprime';
-    final color = isFinal ? const Color(0xFFCC88FF) : _typeColor(sys.type);
+    final isLocked    = sys.isLocked;
+    final color = isLocked
+        ? const Color(0xFF553355)
+        : isFinal ? const Color(0xFFCC88FF) : _typeColor(sys.type);
 
-    // accordprime elaborate glow
+    // accordprime elaborate glow (dimmed when locked)
     if (isFinal) {
+      final glowAlpha = isLocked ? 8.0 : 30.0;
       for (double r = 35; r >= 10; r -= 8) {
         canvas.drawCircle(pos, r,
           Paint()
-            ..color = color.withAlpha((pulseValue * 30 + 10).round())
+            ..color = (isLocked ? const Color(0xFF553355) : const Color(0xFFCC88FF))
+                .withAlpha((pulseValue * glowAlpha + (isLocked ? 3 : 10)).round())
             ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.5),
         );
       }
     }
 
+    // Lock ring for locked nodes
+    if (isLocked) {
+      canvas.drawCircle(pos, 18,
+        Paint()
+          ..color = const Color(0xFF553355).withAlpha(80)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+    }
+
     // Shop orbit ring
-    if (sys.isShop) {
+    if (sys.isShop && !isLocked) {
       canvas.drawCircle(pos, isFinal ? 18 : 14,
         Paint()
           ..color = const Color(0xFF00DDCC).withAlpha(isCurrent ? 100 : 45)
@@ -1100,27 +1348,36 @@ class GalaxyMapPainter extends CustomPainter {
     }
 
     final radius = isFinal ? 12.0 : isCurrent ? 10.0 : 8.0;
-    final fillColor = isCurrent
-        ? color
-        : isVisited ? color.withAlpha(160) : color.withAlpha(65);
+    final fillColor = isLocked
+        ? color.withAlpha(30)
+        : isCurrent
+            ? color
+            : isVisited ? color.withAlpha(160) : color.withAlpha(65);
 
     canvas.drawCircle(pos, radius, Paint()..color = fillColor..style = PaintingStyle.fill);
     canvas.drawCircle(pos, radius,
       Paint()
-        ..color = isCurrent ? Colors.white : color.withAlpha(180)
+        ..color = isLocked
+            ? const Color(0xFF553355).withAlpha(120)
+            : isCurrent ? Colors.white : color.withAlpha(180)
         ..style = PaintingStyle.stroke
         ..strokeWidth = isCurrent ? 2 : 1,
     );
 
-    // Inner star shape for jumpgate
-    if (sys.type == StarSystemType.jumpgate) {
+    // Lock icon for locked jumpgate
+    if (isLocked) {
+      _paintText(canvas, pos, '⬡', size: 9, color: const Color(0xFF553355).withAlpha(150));
+    } else if (sys.type == StarSystemType.jumpgate) {
+      // Inner star shape for jumpgate
       _paintText(canvas, pos, '✦', size: 9, color: Colors.white.withAlpha(180));
     }
 
     // Name label
     _paintText(canvas, pos.translate(0, radius + 8), sys.name.toUpperCase(),
       size: 8.5,
-      color: isCurrent ? Colors.white : isReachable ? color : Colors.white.withAlpha(75),
+      color: isLocked
+          ? const Color(0xFF553355).withAlpha(160)
+          : isCurrent ? Colors.white : isReachable ? color : Colors.white.withAlpha(75),
       bold: isCurrent,
     );
 
@@ -1633,6 +1890,86 @@ class _GameOverDialog extends StatelessWidget {
                     style: TextStyle(
                         letterSpacing: 3,
                         color: Color(0xFF00FF88),
+                        fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Accord Prime failure dialog ─────────────────────────────────────────────
+
+class _AccordFailureDialog extends StatelessWidget {
+  final bool isRevolt;
+  final VoidCallback onMainMenu;
+  const _AccordFailureDialog({required this.isRevolt, required this.onMainMenu});
+
+  @override
+  Widget build(BuildContext context) {
+    const red = Color(0xFFFF4444);
+    final title = isRevolt ? 'CREW REVOLT' : 'HULL COLLAPSE';
+    final sub   = isRevolt ? 'MUTINY — VESSEL SEIZED' : 'STRUCTURAL FAILURE';
+    final body  = isRevolt
+        ? 'Your crew\'s psychological state had deteriorated past the breaking point. '
+          'As the ship entered the Accord Prime approach corridor, the civilian contingent '
+          'seized the bridge. Two crew members were killed in the uprising. '
+          'The vessel drifted uncontrolled into the exclusion zone and was destroyed by Accord defense systems.'
+        : 'Your hull was not rated for the gravitational stress of the Accord Prime approach corridor. '
+          'Micro-fractures propagated across the primary bulkhead in seconds. '
+          'The ship broke apart. There were no survivors.';
+
+    return Dialog(
+      backgroundColor: const Color(0xFF040814),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 500),
+        padding: const EdgeInsets.all(36),
+        decoration: BoxDecoration(
+          border: Border.all(color: red.withAlpha(160), width: 1.5),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(sub,
+                style: TextStyle(fontSize: 8, letterSpacing: 4, color: red.withAlpha(180))),
+            const SizedBox(height: 8),
+            Text(title,
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900,
+                    letterSpacing: 3, color: red)),
+            const SizedBox(height: 16),
+            Container(height: 1, color: red.withAlpha(60)),
+            const SizedBox(height: 16),
+            Text(body,
+                style: const TextStyle(fontSize: 13, height: 1.75, color: Colors.white)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.white.withAlpha(20)),
+                color: Colors.white.withAlpha(5),
+              ),
+              child: Text(
+                'You were not ready. Upgrade your ship, stabilize your crew, and return.',
+                style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic,
+                    color: Colors.white.withAlpha(120)),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton(
+                onPressed: onMainMenu,
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: red),
+                  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                ),
+                child: const Text('RETURN TO TITLE',
+                    style: TextStyle(letterSpacing: 3, color: red,
                         fontWeight: FontWeight.bold)),
               ),
             ),
