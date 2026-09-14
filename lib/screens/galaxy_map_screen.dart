@@ -29,9 +29,12 @@ class _GalaxyMapScreenState extends State<GalaxyMapScreen>
 
   // Map animation
   late AnimationController _shipCtrl;
+  late Animation<double> _shipEase; // eased travel progress (accel/decel feel)
   late AnimationController _pulseCtrl;
+  late AnimationController _arrivalCtrl; // brief "made it" flash on arrival
   Offset _shipFrom = Offset.zero;
   Offset _shipTo = Offset.zero;
+  Offset? _arrivalFlashPos;
   StarSystem? _pendingDest;
   bool _isMoving = false;
   Size _mapSize = Size.zero;
@@ -86,6 +89,7 @@ class _GalaxyMapScreenState extends State<GalaxyMapScreen>
 
     _shipCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1400));
+    _shipEase = CurvedAnimation(parent: _shipCtrl, curve: Curves.easeInOutCubic);
     _shipCtrl.addStatusListener((status) {
       if (status == AnimationStatus.completed && _pendingDest != null) {
         final dest = _pendingDest!;
@@ -93,6 +97,9 @@ class _GalaxyMapScreenState extends State<GalaxyMapScreen>
         _onArrival(dest);
       }
     });
+
+    _arrivalCtrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 650));
 
     // Show starting NPC dialogue after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -105,13 +112,14 @@ class _GalaxyMapScreenState extends State<GalaxyMapScreen>
     _starCtrl.dispose();
     _pulseCtrl.dispose();
     _shipCtrl.dispose();
+    _arrivalCtrl.dispose();
     super.dispose();
   }
 
   // ─── Navigation ─────────────────────────────────────────────────────────────
 
   Offset get _shipNormPos =>
-      Offset.lerp(_shipFrom, _shipTo, _shipCtrl.value)!;
+      Offset.lerp(_shipFrom, _shipTo, _shipEase.value)!;
 
   void _handleMapTap(Offset localPos) {
     if (_isMoving || _activeDialogue != null || _mapSize == Size.zero) return;
@@ -381,6 +389,8 @@ class _GalaxyMapScreenState extends State<GalaxyMapScreen>
       _visitedIds.add(dest.id);
       _isMoving = false;
     });
+    _arrivalFlashPos = dest.position;
+    _arrivalCtrl.forward(from: 0);
 
     if (_gs.isGameOver) { _showGameOver(); return; }
 
@@ -751,7 +761,7 @@ class _GalaxyMapScreenState extends State<GalaxyMapScreen>
           return GestureDetector(
             onTapUp: (d) => _handleMapTap(d.localPosition),
             child: AnimatedBuilder(
-              animation: Listenable.merge([_shipCtrl, _pulseCtrl]),
+              animation: Listenable.merge([_shipCtrl, _pulseCtrl, _arrivalCtrl]),
               builder: (_, __) => CustomPaint(
                 size: size,
                 painter: GalaxyMapPainter(
@@ -764,7 +774,13 @@ class _GalaxyMapScreenState extends State<GalaxyMapScreen>
                       .map((e) => e.key)
                       .toSet(),
                   shipNormPos: _shipNormPos,
+                  shipFromPos: _shipFrom,
+                  shipToPos: _shipTo,
+                  shipProgress: _shipEase.value,
+                  isMoving: _isMoving,
                   pulseValue: _pulseCtrl.value,
+                  arrivalFlash: _arrivalCtrl.value,
+                  arrivalPos: _arrivalFlashPos,
                 ),
               ),
             ),
@@ -1127,7 +1143,13 @@ class GalaxyMapPainter extends CustomPainter {
   final Set<String> blockedConnections;
   final Set<String> eventConnections;
   final Offset shipNormPos;
+  final Offset shipFromPos;
+  final Offset shipToPos;
+  final double shipProgress; // eased 0..1 travel progress, for the motion trail
+  final bool isMoving;
   final double pulseValue;
+  final double arrivalFlash; // 0..1 "made it" ring progress, 0 when idle
+  final Offset? arrivalPos;
 
   const GalaxyMapPainter({
     required this.systems,
@@ -1136,7 +1158,13 @@ class GalaxyMapPainter extends CustomPainter {
     required this.blockedConnections,
     required this.eventConnections,
     required this.shipNormPos,
+    required this.shipFromPos,
+    required this.shipToPos,
+    required this.shipProgress,
+    required this.isMoving,
     required this.pulseValue,
+    required this.arrivalFlash,
+    this.arrivalPos,
   });
 
   @override
@@ -1152,8 +1180,29 @@ class GalaxyMapPainter extends CustomPainter {
       _drawNode(canvas, sys, size, reachable);
     }
 
+    _drawArrivalFlash(canvas, size);
+
     final shipPixel = Offset(shipNormPos.dx * size.width, shipNormPos.dy * size.height);
-    _drawShip(canvas, shipPixel);
+    _drawShip(canvas, shipPixel, size);
+  }
+
+  // Brief expanding, fading ring at the destination node — a "made it" beat
+  // on arrival instead of an instant, silent snap.
+  void _drawArrivalFlash(Canvas canvas, Size size) {
+    final pos = arrivalPos;
+    if (pos == null || arrivalFlash <= 0 || arrivalFlash >= 1) return;
+    final p = Offset(pos.dx * size.width, pos.dy * size.height);
+    final t = arrivalFlash;
+    final radius = 14 + t * 40;
+    final alpha = ((1 - t) * 140).round().clamp(0, 255);
+    canvas.drawCircle(
+      p,
+      radius,
+      Paint()
+        ..color = const Color(0xFF00FF88).withAlpha(alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5 * (1 - t) + 0.5,
+    );
   }
 
   // Painted nebula clouds for galaxy atmosphere
@@ -1398,28 +1447,74 @@ class GalaxyMapPainter extends CustomPainter {
     }
   }
 
-  void _drawShip(Canvas canvas, Offset pos) {
+  void _drawShip(Canvas canvas, Offset pos, Size size) {
     const color = Color(0xFF00FF88);
-    // Engine glow
-    canvas.drawCircle(pos, 14,
+
+    final fromPx = Offset(shipFromPos.dx * size.width, shipFromPos.dy * size.height);
+    final toPx = Offset(shipToPos.dx * size.width, shipToPos.dy * size.height);
+    final delta = toPx - fromPx;
+    // Face the direction of travel; default to "east" (matches the map's
+    // general west-to-east sector layout) when sitting still at a node.
+    final heading = delta.distanceSquared > 4 ? delta.direction : 0.0;
+
+    // Motion trail: a few fading dots just behind the ship, sampled back
+    // along the same straight path it's travelling.
+    if (isMoving) {
+      for (int i = 1; i <= 3; i++) {
+        final t = (shipProgress - i * 0.09).clamp(0.0, 1.0);
+        final trailPos = Offset.lerp(fromPx, toPx, t)!;
+        final alpha = (75 - i * 20).clamp(0, 255);
+        canvas.drawCircle(
+          trailPos,
+          3.2 - i * 0.6,
+          Paint()
+            ..color = color.withAlpha(alpha)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+        );
+      }
+    }
+
+    canvas.save();
+    canvas.translate(pos.dx, pos.dy);
+    canvas.rotate(heading);
+
+    // Engine flame + glow, trailing behind the hull (opposite of heading).
+    final glowRadius = isMoving ? 9.0 + pulseValue * 2 : 6.0 + pulseValue * 1.5;
+    canvas.drawCircle(
+      const Offset(-8, 0),
+      glowRadius,
       Paint()
-        ..color = color.withAlpha(40)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+        ..color = color.withAlpha(isMoving ? 90 : 45)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, glowRadius),
     );
-    // Chevron
-    final path = Path()
-      ..moveTo(pos.dx, pos.dy - 9)
-      ..lineTo(pos.dx + 5, pos.dy + 5)
-      ..lineTo(pos.dx, pos.dy + 2)
-      ..lineTo(pos.dx - 5, pos.dy + 5)
+    final flameLen = isMoving ? 15.0 + pulseValue * 5 : 7.0 + pulseValue * 2;
+    final flame = Path()
+      ..moveTo(-5, -2.5)
+      ..lineTo(-5 - flameLen, 0)
+      ..lineTo(-5, 2.5)
       ..close();
-    canvas.drawPath(path, Paint()..color = color..style = PaintingStyle.fill);
-    canvas.drawPath(path,
+    canvas.drawPath(
+      flame,
+      Paint()..color = color.withAlpha(isMoving ? 140 : 70)..style = PaintingStyle.fill,
+    );
+
+    // Hull chevron, nose along +x — the rotation above aims it at the heading.
+    final hull = Path()
+      ..moveTo(9, 0)
+      ..lineTo(-5, 5)
+      ..lineTo(-2, 0)
+      ..lineTo(-5, -5)
+      ..close();
+    canvas.drawPath(hull, Paint()..color = color..style = PaintingStyle.fill);
+    canvas.drawPath(
+      hull,
       Paint()
         ..color = Colors.white.withAlpha(200)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.8,
     );
+
+    canvas.restore();
   }
 
   void _paintText(Canvas canvas, Offset center, String text,
@@ -1449,6 +1544,8 @@ class GalaxyMapPainter extends CustomPainter {
   @override
   bool shouldRepaint(GalaxyMapPainter old) =>
       old.shipNormPos != shipNormPos ||
+      old.isMoving != isMoving ||
+      old.arrivalFlash != arrivalFlash ||
       old.pulseValue != pulseValue ||
       old.currentSystemId != currentSystemId ||
       old.visitedIds != visitedIds ||

@@ -320,6 +320,9 @@ class _TitleScreenState extends State<TitleScreen> with TickerProviderStateMixin
       ('PVT. NORTH', 2980, 'ROUGHNECK LEGEND'),
     ];
 
+    // A single locked panel: the real leaderboard layout is visible only as a
+    // faint texture behind an opaque scrim, so there is exactly one label
+    // ("GALACTIC LEADERBOARD — COMING SOON") instead of two competing ones.
     return SizedBox(
       width: 460,
       child: Stack(
@@ -330,84 +333,74 @@ class _TitleScreenState extends State<TitleScreen> with TickerProviderStateMixin
               color: Colors.black.withAlpha(100),
               border: Border.all(color: Colors.white.withAlpha(18)),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Container(width: 3, height: 9, color: const Color(0xFF00FF88)),
-                  const SizedBox(width: 7),
-                  const Text(
-                    'GALACTIC LEADERBOARD',
-                    style: TextStyle(
-                      fontSize: 8,
-                      letterSpacing: 3,
-                      color: Color(0xFF00FF88),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 10),
-                ...entries.asMap().entries.map((e) => Padding(
+            child: Opacity(
+              opacity: 0.14,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: entries.map((e) => Padding(
                   padding: const EdgeInsets.only(bottom: 7),
-                  child: Opacity(
-                    opacity: 0.22,
-                    child: Row(children: [
-                      SizedBox(
-                        width: 18,
-                        child: Text('${e.key + 1}',
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: Colors.white.withAlpha(80),
-                              letterSpacing: 1,
-                            )),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(e.value.$1,
-                            style: const TextStyle(
-                                fontSize: 10, fontWeight: FontWeight.bold)),
-                      ),
-                      Text('${e.value.$2}',
+                  child: Row(children: [
+                    const SizedBox(width: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(e.$1,
                           style: const TextStyle(
-                              fontSize: 9, color: Color(0xFFFFDD44))),
-                      const SizedBox(width: 10),
-                      Text(e.value.$3,
-                          style: TextStyle(
-                              fontSize: 8,
-                              letterSpacing: 1,
-                              color: Colors.white.withAlpha(70))),
-                    ]),
-                  ),
-                )),
-              ],
+                              fontSize: 10, fontWeight: FontWeight.bold)),
+                    ),
+                    Text('${e.$2}',
+                        style: const TextStyle(
+                            fontSize: 9, color: Color(0xFFFFDD44))),
+                    const SizedBox(width: 10),
+                    Text(e.$3,
+                        style: TextStyle(
+                            fontSize: 8,
+                            letterSpacing: 1,
+                            color: Colors.white.withAlpha(70))),
+                  ]),
+                )).toList(),
+              ),
             ),
           ),
           Positioned.fill(
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.black.withAlpha(148),
+                color: Colors.black.withAlpha(225),
                 border: Border.all(color: const Color(0xFFFFDD44).withAlpha(55)),
               ),
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 3, height: 9, color: const Color(0xFF00FF88)),
+                      const SizedBox(width: 7),
+                      const Text(
+                        'GALACTIC LEADERBOARD',
+                        style: TextStyle(
+                          fontSize: 9,
+                          letterSpacing: 3,
+                          color: Color(0xFF00FF88),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
                     const Text(
-                      '◆   LEADERBOARD   ◆',
+                      '◆   COMING SOON   ◆',
                       style: TextStyle(
-                        fontSize: 13,
-                        letterSpacing: 6,
+                        fontSize: 12,
+                        letterSpacing: 5,
                         color: Color(0xFFFFDD44),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      'COMING SOON — ACTIVATES ON DEPLOYMENT',
+                      'ACTIVATES ON DEPLOYMENT',
                       style: TextStyle(
                           fontSize: 8,
                           letterSpacing: 2,
-                          color: Colors.white.withAlpha(55)),
+                          color: Colors.white.withAlpha(70)),
                     ),
                   ],
                 ),
