@@ -99,8 +99,7 @@ class SceneView extends StatelessWidget {
             if (!views[i].locked) onChoose(views[i].option.id);
           },
       },
-      child: Focus(
-        autofocus: true,
+      child: GrabFocus(
         child: StoryFrame(
           accent: accent,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -227,8 +226,7 @@ class ResultView extends StatelessWidget {
         const SingleActivator(LogicalKeyboardKey.enter): onContinue,
         const SingleActivator(LogicalKeyboardKey.space): onContinue,
       },
-      child: Focus(
-        autofocus: true,
+      child: GrabFocus(
         child: StoryFrame(
           accent: accent,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -309,8 +307,7 @@ class TravelReportView extends StatelessWidget {
         const SingleActivator(LogicalKeyboardKey.enter): onContinue,
         const SingleActivator(LogicalKeyboardKey.space): onContinue,
       },
-      child: Focus(
-        autofocus: true,
+      child: GrabFocus(
         child: StoryFrame(
           maxWidth: 620,
           accent: warnings.isNotEmpty ? C.red : C.cyan,
@@ -370,8 +367,7 @@ class HailView extends StatelessWidget {
           const SingleActivator(LogicalKeyboardKey.enter): onContinue,
           const SingleActivator(LogicalKeyboardKey.space): onContinue,
         },
-        child: Focus(
-          autofocus: true,
+        child: GrabFocus(
           child: StoryFrame(
             maxWidth: 620,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -494,8 +490,7 @@ class RecapView extends StatelessWidget {
           const SingleActivator(LogicalKeyboardKey.enter): onContinue,
           const SingleActivator(LogicalKeyboardKey.space): onContinue,
         },
-        child: Focus(
-          autofocus: true,
+        child: GrabFocus(
           child: StoryFrame(
             maxWidth: 640,
             accent: C.amber,

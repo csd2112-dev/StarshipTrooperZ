@@ -742,7 +742,7 @@ const kMainScenes = <Scene>[
       Option(
         id: 'run',
         label: 'Run the corridor on your own.',
-        hint: 'A piloting run at full burn. The Meridian may take fire.',
+        hint: 'Full burn: the drive has to hold while Maren flies. The Meridian may take fire.',
         approach: Approach.tactical,
         check: Check(
           Skill.tech,

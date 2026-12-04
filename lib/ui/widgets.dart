@@ -649,3 +649,35 @@ class TabStrip extends StatelessWidget {
         ]),
       );
 }
+
+/// Takes keyboard focus when it appears, even if an ancestor already holds it.
+/// (Plain `autofocus` is ignored once anything in the scope is focused, which
+/// left story overlays deaf to Enter/number keys on the bridge.)
+class GrabFocus extends StatefulWidget {
+  final Widget child;
+  const GrabFocus({super.key, required this.child});
+
+  @override
+  State<GrabFocus> createState() => _GrabFocusState();
+}
+
+class _GrabFocusState extends State<GrabFocus> {
+  final _node = FocusNode(debugLabel: 'overlay');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) _node.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(focusNode: _node, autofocus: true, child: widget.child);
+}

@@ -655,7 +655,7 @@ const kSideScenes = <Scene>[
       Option(
         id: 'run',
         label: 'Outrun them.',
-        hint: 'Piloting check. Costs fuel.',
+        hint: 'Engineering check: the drive must hold at full burn. Costs fuel.',
         approach: Approach.tactical,
         check: Check(
           Skill.tech,
@@ -702,7 +702,7 @@ const kSideScenes = <Scene>[
       Option(
         id: 'through',
         label: 'Take us through, Maren.',
-        hint: 'Piloting check. Saves fuel if it works.',
+        hint: 'Engineering check: shielding must hold. Saves fuel if it works.',
         approach: Approach.crew,
         check: Check(
           Skill.tech,

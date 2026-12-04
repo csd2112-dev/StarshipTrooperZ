@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -129,7 +130,8 @@ void main() {
     expect(ctl.gs.commanderName, 'Vega');
     // Returning players get a recap of the story so far.
     expect(find.text('PREVIOUSLY'), findsOneWidget);
-    await t.tap(find.text('RESUME COMMAND'));
+    // The keyboard reaches the overlay even though the bridge holds focus.
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await _settle(t);
     expect(find.text('PREVIOUSLY'), findsNothing);
   });
