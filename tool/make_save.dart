@@ -1,6 +1,8 @@
 // QA tool: plays the real engine to a given chapter and prints the save JSON.
 //
-//   dart run tool/make_save.dart <chapter 1-5> [seed] [--end]
+//   dart run tool/make_save.dart <chapter 1-5> [seed] [--end] [--scene <scene id>]
+//
+// --scene replaces whatever is pending with the given scene, to inspect it.
 //
 // Used to load mid-campaign states into the browser build for visual testing.
 
@@ -16,6 +18,8 @@ void main(List<String> args) {
   final target = args.isEmpty ? 3 : int.parse(args[0]);
   final seed = args.length > 1 && !args[1].startsWith('--') ? int.parse(args[1]) : 5;
   final toEnd = args.contains('--end');
+  final sceneAt = args.indexOf('--scene');
+  final forceScene = sceneAt >= 0 && sceneAt + 1 < args.length ? args[sceneAt + 1] : null;
   final e = GameEngine(GameEngine.newGame(
     name: 'Rook',
     background: Background.xenodataAnalyst,
@@ -71,5 +75,10 @@ void main(List<String> args) {
     e.travel(next);
   }
   e.takeHails();
+  if (forceScene != null) {
+    gs.pendingScenes
+      ..clear()
+      ..add(forceScene);
+  }
   stdout.write(jsonEncode(gs.toJson()));
 }

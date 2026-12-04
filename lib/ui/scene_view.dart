@@ -272,17 +272,21 @@ class _PerformerPicker extends StatelessWidget {
         for (final c in options)
           PopupMenuItem<String>(
             value: c.performerId,
-            height: 40,
+            height: 52,
             child: SizedBox(
-              width: 240,
+              width: 250,
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(c.by, style: T.bodyM.copyWith(fontWeight: c.performerId == current.performerId ? FontWeight.w700 : FontWeight.w500)),
-                    Text(_note(c), style: T.bodyS.copyWith(fontSize: 12)),
+                    Text(c.by,
+                        style: T.bodyM.copyWith(
+                            letterSpacing: 0, fontWeight: c.performerId == current.performerId ? FontWeight.w700 : FontWeight.w500)),
+                    const SizedBox(height: 2),
+                    Text(_note(c), style: T.bodyS.copyWith(fontSize: 12, letterSpacing: 0)),
                   ]),
                 ),
-                Text('${c.chance}%', style: T.numM.copyWith(color: C.forValue(c.chance / 100))),
+                if (c.performerId == current.performerId) const Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.check, size: 16, color: C.cyan)),
+                Text('${c.chance}%', style: T.numM.copyWith(letterSpacing: 0, color: C.forValue(c.chance / 100))),
               ]),
             ),
           ),
