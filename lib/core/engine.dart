@@ -1038,15 +1038,39 @@ class GameEngine {
 
   // ── Loss conditions ──
 
+  /// Average crew trust below which the crew takes the ship on the next jump.
+  static const mutinyTrust = 30;
+
+  /// Average crew trust below which every jump report warns of mutiny.
+  static const mutinyWarnTrust = 40;
+
+  /// True when jumping now would end the game in mutiny.
+  bool get mutinyImminent => gs.aliveCrew.isNotEmpty && gs.avgLoyalty < mutinyTrust;
+
   void _checkLoss({required bool afterJump}) {
     if (gs.isOver) return;
     if (gs.res(Resource.hull) <= 0) {
       _end('lost_ship', 'The hull failed.');
       return;
     }
-    if (gs.aliveCrew.isNotEmpty && gs.avgLoyalty < 25) {
+    // Mutiny happens on a jump, never mid-conversation: a decision that breaks
+    // trust leaves one chance to talk the crew round before leaving.
+    final trust = gs.avgLoyalty.round();
+    final crewed = gs.aliveCrew.isNotEmpty;
+    if (afterJump && crewed && gs.avgLoyalty < mutinyTrust) {
       _end('mutiny', 'Crew trust collapsed.');
       return;
+    }
+    if (crewed && gs.avgLoyalty < mutinyTrust) {
+      if (gs.flags.add('mutiny_brewing')) {
+        _notice(NoticeKind.warning,
+            'MUTINY BREWING: average crew trust is $trust. If it is still below $mutinyTrust when you next jump, the crew will take the ship. Talk to them first.');
+      }
+    } else {
+      gs.flags.remove('mutiny_brewing');
+      if (afterJump && crewed && gs.avgLoyalty < mutinyWarnTrust) {
+        _notice(NoticeKind.warning, 'Mutiny risk: average crew trust is $trust. Below $mutinyTrust, the crew will take the ship on the next jump.');
+      }
     }
     if (afterJump) {
       final critical = gs.res(Resource.oxygen) <= 0 || gs.res(Resource.rations) <= 0;

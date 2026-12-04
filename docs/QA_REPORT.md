@@ -7,8 +7,8 @@
 | Check | Result |
 |-------|--------|
 | `flutter analyze` | No issues |
-| `flutter test` | **47 / 47 pass** |
-| Campaign simulation | 600 full campaigns, **0 soft-locks**, all 3 story endings reachable, all 14 random events fire |
+| `flutter test` | **50 / 50 pass** |
+| Campaign simulation | 750 full campaigns, **0 soft-locks**, all 3 story endings and the mutiny ending reachable, all 14 random events fire |
 | Browser playtests (release web build) | Every screen and phase exercised, **0 console errors** |
 | Save safety | Autosave, backup fallback, chapter checkpoints and legacy-id tolerance are all tested |
 
@@ -19,35 +19,37 @@
 | File | Tests | What it guarantees |
 |------|------:|--------------------|
 | `content_test.dart` | 5 | Scene ids are unique. Every scene has a usable option. Every effect and condition points at content that exists. Lanes are symmetric. Every mission scene can be reached. Every crew member has full talk lines and an epilogue. |
-| `engine_test.dart` | 32 | Chapter 1 setup. Background and departure modifiers. Mission progression, including the immediate trigger when you are already at the location. Transit events fire once. One crew member per station. Fuel formula. Story-gated and hidden systems. BFS routes. Locked options. Odds clamping. Determinism. All 3 failure endings and their warnings. The trade-post grace stop. The beacon. Prices that react to the story. Scans. Items. The medic's supply use. The munitions penalty. Talk limits. Trust from approaches. A path through the blockade with no allies. JSON round-trip. Unknown scene ids are skipped. Talk gains shrink at high trust. High trust fades per jump. Devoted and faithless modifiers. Every performer is offered, best first. The chosen performer attempts the check and gains trust or stress. |
+| `engine_test.dart` | 35 | Chapter 1 setup. Background and departure modifiers. Mission progression, including the immediate trigger when you are already at the location. Transit events fire once. One crew member per station. Fuel formula. Story-gated and hidden systems. BFS routes. Locked options. Odds clamping. Determinism. All 3 failure endings and their warnings. The trade-post grace stop. The beacon. Prices that react to the story. Scans. Items. The medic's supply use. The munitions penalty. Talk limits. Trust from approaches. A path through the blockade with no allies. JSON round-trip. Unknown scene ids are skipped. Talk gains shrink at high trust. High trust fades per jump. Devoted and faithless modifiers. Every performer is offered, best first. The chosen performer attempts the check and gains trust or stress. Mutiny only on a jump, with a warning first; talking the crew round averts it. |
 | `save_service_test.dart` | 4 | Round-trip save. A corrupt save falls back to the backup. The checkpoint is kept separate from the autosave. Bad settings data is tolerated. |
 | `widget_smoke_test.dart` | 5 | Full flow from title to first jump. A scene closes any open panel. Continue shows the recap, **Enter dismisses it**, and **C then opens the crew panel** (regression tests for both focus bugs). **Choosing a different performer** from the menu changes the odds, and a number key resolves the option with that performer. The narrow layout does not overflow. |
-| `campaign_sim_test.dart` | 1 | 4 bot styles × 150 seeded runs through the real engine (see §2). Fails if any random event can never fire. |
+| `campaign_sim_test.dart` | 1 | 5 bot styles × 150 seeded runs through the real engine (see §2). Fails if any random event can never fire, or if a harsh commander can never lose the crew. |
 
 Run it with: `flutter test`. The simulation's statistics are printed when you add `--reporter expanded`.
 
 ## 2. Campaign simulation
 
-Four bots play complete campaigns with seeded randomness across all three departures:
+Five bots play complete campaigns with seeded randomness across all three departures:
 
 - **random**: makes any legal choice.
 - **obedient**: always follows Accord orders.
 - **truthSeeker**: pursues what the core is saying.
 - **crewFirst**: puts the crew first.
+- **harsh**: by-the-book orders, and never talks to the crew unless an objective requires it.
 
-| Bot | Accord hero | The truth | Roughneck legend | Stranded |
+| Bot | Accord hero | The truth | Roughneck legend | Lost |
 |-----|-----:|-----:|-----:|-----:|
 | random | 44 | 18 | 88 | 0 |
 | obedient | 149 | 0 | 0 | 1 |
 | truthSeeker | 0 | 150 | 0 | 0 |
 | crewFirst | 0 | 0 | 148 | 2 |
-| **Total** | **193** | **168** | **236** | **3** |
+| harsh | 145 | 0 | 0 | 5 mutiny |
+| **Total** | **338** | **168** | **236** | **3 stranded, 5 mutiny** |
 
-- **Winning runs** average 14.8 in-game days and 11.2 jumps.
+- **Winning runs** average 14.9 in-game days and 11.4 jumps; Chapter 5 takes 1–2 of them.
 - **Missions:** about 9.4 completed per run.
-- **Random events:** about 1.1 per run, drawn from 14; every event fired in 34–61 of the 600 runs.
+- **Random events:** about 1.1 per run, drawn from 14; every event fired in 37–77 of the 750 runs.
 - **Soft-locks:** 0. A soft-lock means no legal action can move the game forward.
-- **Losses:** 0.5% of runs. All three were *stranded* in Chapters 4 and 5, after the bot chose not to resupply.
+- **Losses:** 8 of 750 runs. 3 were *stranded* in Chapters 4 and 5 after skipping resupply; 5 were *mutinies*, all by the harsh commander in Chapter 4.
 
 **Crew trust** (average across the crew):
 
@@ -57,8 +59,9 @@ Four bots play complete campaigns with seeded randomness across all three depart
 | random | 63 | 62 | 1.5 | 0.9 |
 | truthSeeker | 70 | 74 | 0.0 | 1.0 |
 | crewFirst | 80 | 81 | 0.0 | 3.3 |
+| harsh | 49 | 41 | 3.4 | 1.0 |
 
-Before the trust rebalance every style ended between 52 and 91 and most crew were devoted. Now obedient play leaves about three crew uneasy or worse, with low-trust epilogues to match, and only crew-first play keeps most of the crew devoted.
+Before the trust rebalance every style ended between 52 and 91 and most crew were devoted. Now obedient play leaves about three crew uneasy or worse, with low-trust epilogues to match, and only crew-first play keeps most of the crew devoted. A harsh commander who never talks to the crew loses the ship to mutiny in about 3% of runs, always after warnings; no other style does.
 
 **Resource pressure** (lowest value reached per run; 10th percentile / median):
 
@@ -122,8 +125,6 @@ All playtests used the release web build (`flutter build web --release`). They w
 | Severity | Issue | Recommendation |
 |----------|-------|----------------|
 | 🔴 Legal | The title "Starship TrooperZ" is close to an existing franchise. **The owner has decided to rename; the new name is to be decided.** `../shipimage.jpg` and the `tie_fighter` reference art are third-party designs. | Choose the name, then run `dart run tool/rename.dart "New Title"`. Neither image is used in the build; keep it that way. |
-| 🟡 Design | Mutiny (average trust below 25) still never happens in simulation, even for obedient play (lowest average about 35). | Acceptable as an extreme failure state. If it should be a real risk, raise the threshold to 30 or make tension erode trust faster. |
-| 🟡 Content | Chapter 5 has no random events and one main path. | Consider one or two finale-specific events on the approach to Accord Prime. |
 | 🟡 Audio | The 12 sound files are a synthesized placeholder set. | Replace them with produced audio. The filenames and the `Sfx` enum stay the same. |
 
 ## 5. How to verify

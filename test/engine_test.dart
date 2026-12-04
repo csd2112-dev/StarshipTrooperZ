@@ -370,6 +370,44 @@ void main() {
     });
   });
 
+  group('mutiny', () {
+    void setTrust(GameEngine e, int v) {
+      for (final c in e.gs.aliveCrew) {
+        c.loyalty = v;
+      }
+    }
+
+    test('a decision that breaks trust warns but does not end the game', () {
+      final e = _newEngine();
+      setTrust(e, 20);
+      final r = _resolveFirst(e);
+      expect(e.gs.isOver, isFalse);
+      expect(r.notices.any((n) => n.text.startsWith('MUTINY BREWING')), isTrue);
+      expect(e.mutinyImminent, isTrue);
+    });
+
+    test('jumping with trust below the threshold ends in mutiny', () {
+      final e = _newEngine();
+      e.gs.pendingScenes.clear();
+      setTrust(e, GameEngine.mutinyTrust - 5);
+      e.travel('drift');
+      expect(e.gs.endingId, 'mutiny');
+    });
+
+    test('talking the crew round before the jump averts it, with a warning', () {
+      final e = _newEngine();
+      e.gs.pendingScenes.clear();
+      setTrust(e, GameEngine.mutinyTrust - 2);
+      for (final c in e.gs.aliveCrew) {
+        e.talk(c.id);
+      }
+      expect(e.mutinyImminent, isFalse);
+      final r = e.travel('drift');
+      expect(e.gs.isOver, isFalse);
+      expect(r.notices.any((n) => n.text.startsWith('Mutiny risk')), isTrue);
+    });
+  });
+
   group('trust and performers', () {
     const mid = Check(Skill.combat, 50, success: Outcome('a'), failure: Outcome('b'));
 

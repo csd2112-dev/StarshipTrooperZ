@@ -19,7 +19,7 @@ rm -rf build/web && flutter build web --release --no-wasm-dry-run
 
 ```bash
 flutter analyze
-flutter test                                        # 47 tests, including a 600-run campaign simulation
+flutter test                                        # 50 tests, including a 750-run campaign simulation
 flutter test test/campaign_sim_test.dart --reporter expanded   # also prints the balance statistics
 ```
 

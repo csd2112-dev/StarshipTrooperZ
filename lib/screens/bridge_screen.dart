@@ -560,6 +560,18 @@ class _JumpPlanner extends StatelessWidget {
     final dests = e.destinations;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SectionLabel('Jump planner', trailing: Text('Fuel ${ctl.gs.res(Resource.fuel)} · cost ${e.jumpCost}/jump', style: T.numS)),
+      if (e.mutinyImminent)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.s),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.warning_amber_rounded, size: 16, color: C.red),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text('The crew will mutiny if you jump now. Talk to them until average trust is ${GameEngine.mutinyTrust} or more.',
+                  style: T.bodyS.copyWith(color: C.red)),
+            ),
+          ]),
+        ),
       if (sel == null) ...[
         Text('Select a system on the map, or jump to a neighbour:', style: T.bodyS),
         const SizedBox(height: Space.s),
@@ -719,10 +731,12 @@ class _CrewStrip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Space.l),
       child: Row(children: [
         Tooltip(
-          message: 'Average crew trust ${gs.avgLoyalty.round()}. Below 25 the crew mutinies.\n'
+          message: 'Average crew trust ${gs.avgLoyalty.round()}. Below ${GameEngine.mutinyTrust}, the crew mutinies on the next jump.\n'
               'Ship tension $tension. High tension erodes trust each jump.',
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('CREW', style: T.label.copyWith(fontSize: 12)),
+            gs.avgLoyalty < GameEngine.mutinyWarnTrust
+                ? Text('MUTINY RISK', style: T.label.copyWith(fontSize: 12, color: C.red))
+                : Text('CREW', style: T.label.copyWith(fontSize: 12)),
             Text('Trust ${gs.avgLoyalty.round()}', style: T.numS.copyWith(color: C.forValue(gs.avgLoyalty / 100))),
             Text('Tension $tension', style: T.numS.copyWith(color: C.forValue(1 - tension / 100))),
           ]),

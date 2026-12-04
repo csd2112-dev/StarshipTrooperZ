@@ -12,7 +12,7 @@ import 'package:starship_frontier/core/engine.dart';
 import 'package:starship_frontier/core/model.dart';
 import 'package:starship_frontier/core/rules.dart';
 
-enum Style { random, obedient, truthSeeker, crewFirst }
+enum Style { random, obedient, truthSeeker, crewFirst, harsh }
 
 class Bot {
   final GameEngine e;
@@ -33,12 +33,14 @@ class Bot {
     Style.obedient: 'deliver',
     Style.truthSeeker: 'broadcast',
     Style.crewFirst: 'refuse',
+    Style.harsh: 'deliver',
   };
 
   static const liked = {
     Style.obedient: {Approach.command, Approach.tactical},
     Style.truthSeeker: {Approach.scientific, Approach.diplomatic},
     Style.crewFirst: {Approach.crew, Approach.moral},
+    Style.harsh: {Approach.command, Approach.tactical},
   };
 
   String pickOption(Scene s) {
@@ -96,8 +98,10 @@ class Bot {
 
   final mins = <String, int>{};
   final trustAtChapter = <int, int>{};
+  final jumpsAtChapter = <int, int>{};
   void track() {
     trustAtChapter.putIfAbsent(gs.chapter, () => gs.avgLoyalty.round());
+    jumpsAtChapter.putIfAbsent(gs.chapter, () => gs.jumps);
     void m(String k, int v) => mins[k] = (mins[k] == null || v < mins[k]!) ? v : mins[k]!;
     m('fuel', gs.res(Resource.fuel));
     m('rations', gs.res(Resource.rations));
@@ -145,7 +149,16 @@ class Bot {
       }
     }
     if (e.fieldRepairBlock == null && gs.damaged.isNotEmpty) e.fieldRepair();
-    // Talk to the least trusting crew member each day.
+    // Talk to the least trusting crew member each day (the harsh commander
+    // never does, so mutiny must be reachable for that style).
+    if (style == Style.harsh) {
+      for (final m in e.offers) {
+        e.acceptMission(m.id);
+      }
+      if (e.objectives().any((o) => o.step.flag == 'talked_crew')) e.talk(gs.aliveCrew.first.id);
+      if (e.canScan && gs.pendingScenes.isEmpty) e.scan();
+      return;
+    }
     final crew = gs.aliveCrew..sort((a, b) => a.loyalty - b.loyalty);
     for (final c in crew) {
       if (e.canTalk(c.id)) {
@@ -244,6 +257,7 @@ void main() {
         if (bot.trustAtChapter[3] != null) t('ch3', bot.trustAtChapter[3]!);
         if (bot.trustAtChapter[5] != null) t('ch5', bot.trustAtChapter[5]!);
         t('end', gs.avgLoyalty.round());
+        if (bot.jumpsAtChapter[5] != null && GameEngine.storyEndings.contains(gs.endingId)) t('ch5Jumps', gs.jumps - bot.jumpsAtChapter[5]!);
         for (final id in randomSeen.keys) {
           if (gs.seenScenes.contains(id)) randomSeen[id] = randomSeen[id]! + 1;
         }
@@ -298,5 +312,6 @@ void main() {
     for (final e in GameEngine.storyEndings) {
       expect(endings[e] ?? 0, greaterThan(0), reason: 'ending $e never reached');
     }
+    expect(endings['mutiny'] ?? 0, greaterThan(0), reason: 'a harsh commander should be able to lose the crew');
   });
 }

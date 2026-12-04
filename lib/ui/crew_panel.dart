@@ -111,7 +111,7 @@ class _CrewPanelState extends State<CrewPanel> {
           final two = box.maxWidth > 560;
           final state = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SectionLabel('Condition'),
-            Meter('Trust', m.loyalty, tooltip: 'Below 50, they will not follow you off the map. Average trust below 25 means mutiny.'),
+            Meter('Trust', m.loyalty, tooltip: 'Below 50, they will not follow you off the map. Average trust below ${GameEngine.mutinyTrust} means mutiny on the next jump.'),
             const SizedBox(height: Space.s),
             Meter('Morale', m.hope),
             const SizedBox(height: Space.s),

@@ -141,7 +141,7 @@ Repair at a shipyard, or do a field repair with salvage.
   - Steps complete on arrival, scene, flag, or after the next jump.
   - The current objective is always pinned top-left and marked on the map with a diamond.
 - **Discoveries.** 16 codex entries, unlocked by scans, scenes and arrivals.
-- **Random events.** 14 transit events, such as a fever outbreak, a deserter's lifepod, a Keth'ari challenge or a sealed supply cache. On an arrival with no scripted scene there is a 65% chance of one, at most every 2 jumps, never in Chapter 5, and each fires at most once per campaign. That is about 1–2 per playthrough, so replays differ.
+- **Random events.** 14 transit events, such as a fever outbreak, a deserter's lifepod, a Keth'ari challenge or a sealed supply cache. On an arrival with no scripted scene there is a 65% chance of one, at most every 2 jumps, never in Chapter 5, and each fires at most once per campaign. (Chapter 5 averages 1–2 jumps, ending in the scripted arrival at Accord Prime, so the finale stays focused.) That is about 1–2 per playthrough, so replays differ.
 
 ## 8. Inventory
 
@@ -159,7 +159,7 @@ Inventory is small on purpose (brief rule 8):
 | **The truth** | Broadcast the core's message (needs the decoded fragments). |
 | **Roughneck legend** | Refuse and take the crew out (needs high trust). |
 | *Lost ship* | Hull reaches 0. |
-| *Mutiny* | Average trust drops below 25. |
+| *Mutiny* | Average trust is below 30 when you jump. A decision that drops it below 30 only warns ("mutiny brewing"), leaving a chance to talk the crew round first. Below 40, every jump report warns, the crew strip reads MUTINY RISK, and below 30 the jump planner says a jump now means mutiny. |
 | *Stranded* | Life support or rations at 0 for 3 jumps (arriving at a trade post does not count). |
 
 ## 10. UI system
