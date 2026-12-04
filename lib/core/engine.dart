@@ -303,6 +303,34 @@ class GameEngine {
           if (isRevealed(l)) l,
       ];
 
+  /// Shortest known route from the current system to [dest] (excluding the
+  /// start), using revealed, open lanes. Null if unreachable.
+  List<String>? route(String dest) {
+    if (dest == gs.location) return const [];
+    final prev = <String, String>{};
+    final queue = [gs.location];
+    final seen = {gs.location};
+    while (queue.isNotEmpty) {
+      final cur = queue.removeAt(0);
+      for (final n in kSystemById[cur]!.lanes) {
+        if (!isRevealed(n) || laneBlocked(cur, n) || !seen.add(n)) continue;
+        if (n == 'accordprime' && !kAccordPrimeGate.test(gs)) continue;
+        prev[n] = cur;
+        if (n == dest) {
+          final path = <String>[n];
+          var p = cur;
+          while (p != gs.location) {
+            path.insert(0, p);
+            p = prev[p]!;
+          }
+          return path;
+        }
+        queue.add(n);
+      }
+    }
+    return null;
+  }
+
   // ── Travel ──
 
   TravelReport travel(String dest) {

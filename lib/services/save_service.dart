@@ -11,6 +11,7 @@ import '../core/model.dart';
 class SaveService {
   static const _key = 'stz.save.v1';
   static const _backupKey = 'stz.save.v1.bak';
+  static const _checkpointKey = 'stz.checkpoint.v1';
   static const _settingsKey = 'stz.settings.v1';
 
   final SharedPreferences prefs;
@@ -39,6 +40,20 @@ class SaveService {
     return null;
   }
 
+  /// Snapshot taken at the start of each chapter, so a lost campaign can be
+  /// retried without starting over.
+  Future<void> saveCheckpoint(GameState gs) => prefs.setString(_checkpointKey, jsonEncode(gs.toJson()));
+
+  GameState? loadCheckpoint() {
+    final raw = prefs.getString(_checkpointKey);
+    if (raw == null) return null;
+    try {
+      return GameState.fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Short description of the saved campaign for the title screen.
   String? describe() {
     final gs = load();
@@ -49,6 +64,7 @@ class SaveService {
   Future<void> clear() async {
     await prefs.remove(_key);
     await prefs.remove(_backupKey);
+    await prefs.remove(_checkpointKey);
   }
 
   Settings loadSettings() {
@@ -71,6 +87,7 @@ class Settings {
   bool muted;
   bool reduceMotion;
   bool fastText;
+  bool tutorialDone;
   Settings({
     this.master = 0.8,
     this.music = 0.5,
@@ -78,6 +95,7 @@ class Settings {
     this.muted = false,
     this.reduceMotion = false,
     this.fastText = false,
+    this.tutorialDone = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -87,6 +105,7 @@ class Settings {
         'muted': muted,
         'reduceMotion': reduceMotion,
         'fastText': fastText,
+        'tutorialDone': tutorialDone,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
@@ -96,5 +115,6 @@ class Settings {
         muted: j['muted'] as bool? ?? false,
         reduceMotion: j['reduceMotion'] as bool? ?? false,
         fastText: j['fastText'] as bool? ?? false,
+        tutorialDone: j['tutorialDone'] as bool? ?? false,
       );
 }

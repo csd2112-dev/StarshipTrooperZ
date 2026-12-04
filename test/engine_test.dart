@@ -129,6 +129,15 @@ void main() {
       expect(e.travelBlock('hollow'), isNull);
     });
 
+    test('route planner finds the shortest open path', () {
+      final e = _newEngine();
+      expect(e.route('wreckfield'), ['relay', 'wreckfield']);
+      expect(e.route('accordprime'), isNull, reason: 'gated');
+      expect(e.route('hollow'), isNull, reason: 'hidden');
+      e.gs.flags.add('passage_secured');
+      expect(e.route('accordprime')!.length, 4);
+    });
+
     test('locked options cannot be chosen', () {
       final e = _newEngine();
       e.gs.pendingScenes
