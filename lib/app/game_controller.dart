@@ -29,6 +29,9 @@ class GameController extends ChangeNotifier {
   /// The system the player has selected on the map.
   String? selected;
 
+  /// Show the "previously…" recap when the bridge next opens.
+  bool pendingRecap = false;
+
   bool get hasSave => saves?.hasSave ?? false;
   String? get saveSummary => saves?.describe();
   bool get hasCheckpoint => saves?.loadCheckpoint() != null;
@@ -55,6 +58,7 @@ class GameController extends ChangeNotifier {
     _engine = GameEngine(gs);
     selected = null;
     toasts.clear();
+    pendingRecap = !gs.isOver && gs.decisions.isNotEmpty;
     go(gs.isOver ? Phase.ending : Phase.bridge);
     return true;
   }
@@ -65,6 +69,7 @@ class GameController extends ChangeNotifier {
     _engine = GameEngine(gs);
     selected = null;
     toasts.clear();
+    pendingRecap = true;
     _save();
     go(Phase.bridge);
     return true;

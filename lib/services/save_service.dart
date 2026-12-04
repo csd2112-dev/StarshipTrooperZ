@@ -22,9 +22,12 @@ class SaveService {
   bool get hasSave => prefs.containsKey(_key) || prefs.containsKey(_backupKey);
 
   Future<void> save(GameState gs) async {
-    final current = prefs.getString(_key);
-    if (current != null) await prefs.setString(_backupKey, current);
-    await prefs.setString(_key, jsonEncode(gs.toJson()));
+    final previous = prefs.getString(_key);
+    // The main slot is updated first (the in-memory cache changes immediately),
+    // then the previous save is kept as the backup.
+    final write = prefs.setString(_key, jsonEncode(gs.toJson()));
+    if (previous != null) await prefs.setString(_backupKey, previous);
+    await write;
   }
 
   GameState? load() {

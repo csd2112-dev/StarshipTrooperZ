@@ -480,3 +480,50 @@ class BriefingView extends StatelessWidget {
     );
   }
 }
+
+// ─── Recap ───────────────────────────────────────────────────────────────────
+
+class RecapView extends StatelessWidget {
+  final List<String> lines;
+  final VoidCallback onContinue;
+  const RecapView({super.key, required this.lines, required this.onContinue});
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.enter): onContinue,
+          const SingleActivator(LogicalKeyboardKey.space): onContinue,
+        },
+        child: Focus(
+          autofocus: true,
+          child: StoryFrame(
+            maxWidth: 640,
+            accent: C.amber,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('PREVIOUSLY', style: T.label.copyWith(color: C.amber, fontSize: 12)),
+              const SizedBox(height: Space.xs),
+              Text(lines.first, style: T.h2),
+              const SizedBox(height: Space.m),
+              Text(lines[1], style: T.bodyL),
+              const SizedBox(height: Space.m),
+              for (final l in lines.skip(2))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.s),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Icon(Icons.circle, size: 5, color: l.startsWith('Current objective') ? C.amber : C.textDim),
+                    ),
+                    const SizedBox(width: Space.s),
+                    Expanded(
+                      child: Text(l, style: l.startsWith('Current objective') ? T.bodyM.copyWith(fontWeight: FontWeight.w600) : T.bodyM.copyWith(color: C.textDim)),
+                    ),
+                  ]),
+                ),
+              const SizedBox(height: Space.l),
+              Align(alignment: Alignment.centerRight, child: Btn('Resume command', kind: BtnKind.primary, onPressed: onContinue, shortcut: '↵')),
+            ]),
+          ),
+        ),
+      );
+}

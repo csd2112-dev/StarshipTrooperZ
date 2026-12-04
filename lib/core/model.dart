@@ -89,7 +89,7 @@ extension DutyInfo on Duty {
   String get effect => switch (this) {
         Duty.security => 'Crew tension −2 every jump.',
         Duty.navigation => 'Jumps cost 1 less fuel.',
-        Duty.medical => 'Crew trauma −3 every jump; injured crew recover faster.',
+        Duty.medical => 'Crew trauma −3 every jump; injured crew recover faster. Uses 2 med supplies per jump while anyone needs care.',
         Duty.engineering => 'Hull +2 every jump.',
         Duty.science => 'Scans grant +3 Insight; +1 knowledge of every species per jump.',
       };

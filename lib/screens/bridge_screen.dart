@@ -46,7 +46,8 @@ class _BridgeScreenState extends State<BridgeScreen> {
     }
   }
 
-  bool get _overlayOpen => _report != null || _hails.isNotEmpty || _result != null || ctl.engine.currentScene != null;
+  bool get _overlayOpen =>
+      ctl.pendingRecap || _report != null || _hails.isNotEmpty || _result != null || ctl.engine.currentScene != null;
 
   void _jump(String dest) {
     final r = ctl.travel(dest);
@@ -74,7 +75,15 @@ class _BridgeScreenState extends State<BridgeScreen> {
     }
 
     Widget? overlay;
-    if (_report != null) {
+    if (ctl.pendingRecap) {
+      overlay = RecapView(
+        lines: e.recap(),
+        onContinue: () {
+          ctl.pendingRecap = false;
+          ctl.touch();
+        },
+      );
+    } else if (_report != null) {
       overlay = TravelReportView(
         report: _report!,
         onContinue: () {

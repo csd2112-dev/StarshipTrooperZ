@@ -279,6 +279,31 @@ void main() {
       expect(e.gs.hasItem('repair_kit'), isFalse);
     });
 
+    test('the medic spends supplies, and cannot treat without them', () {
+      final e = _newEngine();
+      _resolveFirst(e);
+      e.talk('zhen');
+      e.gs.travelledLanes.addAll(kTransitEvents.keys);
+      e.gs.crewById('varro')!.trauma = 30;
+      final med = e.gs.res(Resource.medicine);
+      e.travel('relay');
+      e.gs.pendingScenes.clear();
+      expect(e.gs.res(Resource.medicine), med - 2);
+      expect(e.gs.crewById('varro')!.trauma, 27);
+      e.gs.setRes(Resource.medicine, 0);
+      final r = e.travel('vektara');
+      expect(e.gs.crewById('varro')!.trauma, 27);
+      expect(r.notices.any((n) => n.text.contains('out of supplies')), isTrue);
+    });
+
+    test('low munitions hurt combat odds', () {
+      final e = _newEngine();
+      const c = Check(Skill.combat, 70, success: Outcome('a'), failure: Outcome('b'));
+      final full = e.odds(c).chance;
+      e.gs.setRes(Resource.ammo, 5);
+      expect(e.odds(c).chance, full - 15);
+    });
+
     test('talking raises trust once per day', () {
       final e = _newEngine();
       final before = e.gs.crewById('drex')!.loyalty;

@@ -387,8 +387,17 @@ class GameEngine {
         gs.knowledge[s] = ((gs.knowledge[s] ?? 0) + 1).clamp(0, 100);
       }
     }
-    final medic = active(Duty.medical);
+    var medic = active(Duty.medical);
     final medBay = gs.upgrade(Upgrade.medBay);
+    // The medic needs supplies to treat anyone.
+    if (medic != null && gs.aliveCrew.any((c) => c.injured || c.trauma > 0)) {
+      if (gs.res(Resource.medicine) >= 2) {
+        _addRes(Resource.medicine, -2);
+      } else {
+        medic = null;
+        _notice(NoticeKind.warning, 'The med bay is out of supplies. Injured crew are not being treated.');
+      }
+    }
     for (final c in gs.aliveCrew) {
       if (medic != null && c.trauma > 0) c.trauma = (c.trauma - 3 - medBay).clamp(0, 100);
       if (c.injured) {
@@ -564,6 +573,7 @@ class GameEngine {
       case Skill.combat:
         mod(gs.upgrade(Upgrade.weaponsArray) * 8, 'Weapons Array');
         if (gs.damaged.contains(ShipSystem.weapons)) mod(-15, 'Weapons offline');
+        if (gs.res(Resource.ammo) < 10) mod(-15, 'Munitions low');
       case Skill.medical:
         mod(gs.upgrade(Upgrade.medBay) * 8, 'Med Bay');
       case Skill.science:

@@ -115,6 +115,7 @@ void main() {
 
     final first = await _controller();
     first.newGame(name: 'Vega', background: Background.medtechSpecialist, departure: Departure.kavethTransit);
+    first.resolve(first.engine.optionsFor(first.engine.currentScene!).first.option.id);
     final saved = first.saves!.prefs.getString('stz.save.v1')!;
 
     final ctl = await _controller(prefs: {'stz.save.v1': saved});
@@ -126,6 +127,11 @@ void main() {
     await _settle(t);
     expect(ctl.phase, Phase.bridge);
     expect(ctl.gs.commanderName, 'Vega');
+    // Returning players get a recap of the story so far.
+    expect(find.text('PREVIOUSLY'), findsOneWidget);
+    await t.tap(find.text('RESUME COMMAND'));
+    await _settle(t);
+    expect(find.text('PREVIOUSLY'), findsNothing);
   });
 
   testWidgets('bridge works on a narrow window', (t) async {

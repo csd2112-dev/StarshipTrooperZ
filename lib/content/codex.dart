@@ -109,7 +109,7 @@ const kWares = <Ware>[
   Ware('medicine', 'Medical Stores', '+20 Med Supplies', 25, [Res(Resource.medicine, 20)]),
   Ware('repair_kit', 'Repair Kit', 'Repairs a system, +10 Hull', 35, [GiveItem('repair_kit')]),
   Ware('med_kit', 'Trauma Kit', 'Treats injured crew', 30, [GiveItem('med_kit')]),
-  Ware('field_scanner', 'Deep-Field Scanner', 'Science +10%, deep scans', 45, [GiveItem('field_scanner')]),
+  Ware('field_scanner', 'Deep-Field Scanner', 'Science checks +10%, +10 salvage per scan', 45, [GiveItem('field_scanner')]),
 ];
 
 // ─── Discoveries ──────────────────────────────────────────────────────────────
