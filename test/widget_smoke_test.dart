@@ -168,6 +168,10 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await _settle(t);
     expect(find.text('PREVIOUSLY'), findsNothing);
+    // ...and returns to the bridge afterwards: shortcuts still work.
+    await t.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await _settle(t);
+    expect(find.text('TALK'), findsOneWidget, reason: 'C should open the crew panel after the recap closes');
   });
 
   testWidgets('bridge works on a narrow window', (t) async {

@@ -7,8 +7,8 @@
 | Check | Result |
 |-------|--------|
 | `flutter analyze` | No issues |
-| `flutter test` | **41 / 41 pass** |
-| Campaign simulation | 600 full campaigns, **0 soft-locks**, all 3 story endings reachable |
+| `flutter test` | **47 / 47 pass** |
+| Campaign simulation | 600 full campaigns, **0 soft-locks**, all 3 story endings reachable, all 14 random events fire |
 | Browser playtests (release web build) | Every screen and phase exercised, **0 console errors** |
 | Save safety | Autosave, backup fallback, chapter checkpoints and legacy-id tolerance are all tested |
 
@@ -19,10 +19,10 @@
 | File | Tests | What it guarantees |
 |------|------:|--------------------|
 | `content_test.dart` | 5 | Scene ids are unique. Every scene has a usable option. Every effect and condition points at content that exists. Lanes are symmetric. Every mission scene can be reached. Every crew member has full talk lines and an epilogue. |
-| `engine_test.dart` | 27 | Chapter 1 setup. Background and departure modifiers. Mission progression, including the immediate trigger when you are already at the location. Transit events fire once. One crew member per station. Fuel formula. Story-gated and hidden systems. BFS routes. Locked options. Odds clamping. Determinism. All 3 failure endings and their warnings. The trade-post grace stop. The beacon. Prices that react to the story. Scans. Items. The medic's supply use. The munitions penalty. Talk limits. Trust from approaches. A path through the blockade with no allies. JSON round-trip. Unknown scene ids are skipped. |
+| `engine_test.dart` | 32 | Chapter 1 setup. Background and departure modifiers. Mission progression, including the immediate trigger when you are already at the location. Transit events fire once. One crew member per station. Fuel formula. Story-gated and hidden systems. BFS routes. Locked options. Odds clamping. Determinism. All 3 failure endings and their warnings. The trade-post grace stop. The beacon. Prices that react to the story. Scans. Items. The medic's supply use. The munitions penalty. Talk limits. Trust from approaches. A path through the blockade with no allies. JSON round-trip. Unknown scene ids are skipped. Talk gains shrink at high trust. High trust fades per jump. Devoted and faithless modifiers. Every performer is offered, best first. The chosen performer attempts the check and gains trust or stress. |
 | `save_service_test.dart` | 4 | Round-trip save. A corrupt save falls back to the backup. The checkpoint is kept separate from the autosave. Bad settings data is tolerated. |
-| `widget_smoke_test.dart` | 4 | Full flow from title to first jump. A scene closes any open panel. Continue shows the recap, and **Enter dismisses it** (a regression test for the focus bug found today). The narrow layout does not overflow. |
-| `campaign_sim_test.dart` | 1 | 4 bot styles × 150 seeded runs through the real engine (see §2). |
+| `widget_smoke_test.dart` | 5 | Full flow from title to first jump. A scene closes any open panel. Continue shows the recap, **Enter dismisses it**, and **C then opens the crew panel** (regression tests for both focus bugs). **Choosing a different performer** from the menu changes the odds, and a number key resolves the option with that performer. The narrow layout does not overflow. |
+| `campaign_sim_test.dart` | 1 | 4 bot styles × 150 seeded runs through the real engine (see §2). Fails if any random event can never fire. |
 
 Run it with: `flutter test`. The simulation's statistics are printed when you add `--reporter expanded`.
 
@@ -37,25 +37,37 @@ Four bots play complete campaigns with seeded randomness across all three depart
 
 | Bot | Accord hero | The truth | Roughneck legend | Stranded |
 |-----|-----:|-----:|-----:|-----:|
-| random | 32 | 16 | 102 | 0 |
-| obedient | 150 | 0 | 0 | 0 |
-| truthSeeker | 0 | 148 | 0 | 2 |
-| crewFirst | 0 | 0 | 149 | 1 |
-| **Total** | **182** | **164** | **251** | **3** |
+| random | 44 | 18 | 88 | 0 |
+| obedient | 149 | 0 | 0 | 1 |
+| truthSeeker | 0 | 150 | 0 | 0 |
+| crewFirst | 0 | 0 | 148 | 2 |
+| **Total** | **193** | **168** | **236** | **3** |
 
-- **Winning runs** average 14.7 in-game days and 11.3 jumps.
-- **Missions:** about 9.5 completed per run.
+- **Winning runs** average 14.8 in-game days and 11.2 jumps.
+- **Missions:** about 9.4 completed per run.
+- **Random events:** about 1.1 per run, drawn from 14; every event fired in 34–61 of the 600 runs.
 - **Soft-locks:** 0. A soft-lock means no legal action can move the game forward.
 - **Losses:** 0.5% of runs. All three were *stranded* in Chapters 4 and 5, after the bot chose not to resupply.
+
+**Crew trust** (average across the crew):
+
+| Bot | Chapter 3 | End of campaign | Crew below 50 at the end | Devoted crew at the end |
+|-----|----------:|----------------:|-------------------------:|------------------------:|
+| obedient | 53 | 47 | 3.3 | 1.0 |
+| random | 63 | 62 | 1.5 | 0.9 |
+| truthSeeker | 70 | 74 | 0.0 | 1.0 |
+| crewFirst | 80 | 81 | 0.0 | 3.3 |
+
+Before the trust rebalance every style ended between 52 and 91 and most crew were devoted. Now obedient play leaves about three crew uneasy or worse, with low-trust epilogues to match, and only crew-first play keeps most of the crew devoted.
 
 **Resource pressure** (lowest value reached per run; 10th percentile / median):
 
 | Bot | Fuel | Rations | Life support | Hull | Trust |
 |-----|------|---------|--------------|------|-------|
-| random | 4 / 17 | 5 / 39 | 52 / 68 | 38 / 58 | 53 / 57 |
-| obedient | 11 / 30 | 15 / 33 | 36 / 56 | 47 / 65 | 44 / 54 |
-| truthSeeker | 5 / 23 | 15 / 33 | 36 / 56 | 53 / 65 | 54 / 57 |
-| crewFirst | 13 / 29 | 20 / 34 | 38 / 56 | 51 / 64 | 54 / 57 |
+| random | 4 / 19 | 5 / 39 | 56 / 68 | 38 / 58 | 47 / 54 |
+| obedient | 14 / 31 | 19 / 34 | 36 / 56 | 47 / 65 | 35 / 45 |
+| truthSeeker | 4 / 24 | 16 / 32 | 36 / 56 | 53 / 65 | 54 / 57 |
+| crewFirst | 12 / 29 | 16 / 33 | 40 / 56 | 53 / 65 | 54 / 57 |
 
 **What this shows:**
 
@@ -74,6 +86,8 @@ All playtests used the release web build (`flutter build web --release`). They w
 - Crew panel, talk and duty assignment.
 - Jump, travel report and hails.
 - Chapter 3 bridge.
+- Performer picker: opening it, choosing Maren over Varro, and resolving the check with her (Keth'ari challenge).
+- Crew profile with approvals, disapprovals and trust effects on checks.
 - Journal: Story, Missions, Decisions and Codex tabs.
 - Ship, Cargo and Commander tabs.
 - Trade and shipyard.
@@ -94,6 +108,9 @@ All playtests used the release web build (`flutter build web --release`). They w
 | 6 | Layout overflows: tag chips, long key/value rows, and a toast paint crash (rounded corners with mixed border colours). | Text is now flexible, long values stack, and the toast uses a uniform border. |
 | 7 | "Piloting check" hints were attached to engineering (tech) rolls, which the engineer performs. | Hints now describe the engineering roll the player actually sees. |
 | 8 | A web build with missing asset manifests (404s). | An incremental-build quirk. Always run `rm -rf build/web` before `flutter build web`. |
+| 9 | The performer menu closed the instant it opened. The bridge closed every route while a scene was pending, and a dropdown menu is a route. | Panels now close only when a **new** scene arrives. A widget test opens the menu and picks a performer. |
+| 10 | The performer menu was cramped and inherited the menu theme's wide letter spacing. | Taller rows, normal spacing, a check mark on the current pick. |
+| 11 | After an overlay closed, bridge shortcuts (J, C, S, T) stopped working until the next click. Fix #2 moved focus into overlays, and focus did not come back. | The bridge reclaims focus whenever no overlay is showing. The recap test now presses C after dismissing the recap and expects the crew panel. |
 
 ### Balance changes from testing
 
@@ -104,11 +121,10 @@ All playtests used the release web build (`flutter build web --release`). They w
 
 | Severity | Issue | Recommendation |
 |----------|-------|----------------|
-| 🟡 Design | Trust climbs easily (average about 79 by Chapter 3), so the mutiny ending is rare in practice. | Give a stronger reaction to choices the crew dislikes, or decay trust slowly toward 50. |
-| 🟡 Design | Crew assignment means duty stations and "best crew member performs the check". You cannot send a chosen crew member on a specific mission. | Add an away-team pick for flagged scenes. The engine already resolves performers by id. |
-| 🟡 Content | 26 authored scenes and 5 random events. A second playthrough repeats a lot of text. | Add about 10 more random events and one more side mission per sector. |
+| 🔴 Legal | The title "Starship TrooperZ" is close to an existing franchise. **The owner has decided to rename; the new name is to be decided.** `../shipimage.jpg` and the `tie_fighter` reference art are third-party designs. | Choose the name, then run `dart run tool/rename.dart "New Title"`. Neither image is used in the build; keep it that way. |
+| 🟡 Design | Mutiny (average trust below 25) still never happens in simulation, even for obedient play (lowest average about 35). | Acceptable as an extreme failure state. If it should be a real risk, raise the threshold to 30 or make tension erode trust faster. |
+| 🟡 Content | Chapter 5 has no random events and one main path. | Consider one or two finale-specific events on the approach to Accord Prime. |
 | 🟡 Audio | The 12 sound files are a synthesized placeholder set. | Replace them with produced audio. The filenames and the `Sfx` enum stay the same. |
-| 🔴 Legal | The title "Starship TrooperZ" is close to an existing franchise. `../shipimage.jpg` and the `tie_fighter` reference art are third-party designs. | Rename before any public release. Neither asset is used in the build; keep it that way. |
 
 ## 5. How to verify
 
@@ -118,4 +134,5 @@ flutter analyze
 flutter test
 rm -rf build/web && flutter build web --release --no-wasm-dry-run
 dart run tool/make_save.dart 4          # prints a Chapter 4 save as JSON (for loading into localStorage)
+dart run tool/make_save.dart 3 5 --scene s_fever   # the same, with a chosen scene pending
 ```

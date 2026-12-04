@@ -35,7 +35,16 @@ class _BridgeScreenState extends State<BridgeScreen> {
   Resolution? _result;
   bool _hailsChecked = false;
 
+  /// Holds keyboard focus for the bridge shortcuts (J, C, S, T, Esc).
+  final _focus = FocusNode(debugLabel: 'bridge');
+
   GameController get ctl => GameScope.read(context);
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -126,6 +135,14 @@ class _BridgeScreenState extends State<BridgeScreen> {
       );
     }
 
+    if (overlay == null) {
+      // An overlay that just closed took its focus with it: take it back so
+      // the bridge shortcuts keep working.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_focus.hasFocus && (ModalRoute.of(context)?.isCurrent ?? false)) _focus.requestFocus();
+      });
+    }
+
     final body = Column(children: [
       _TopBar(
         onJournal: () => _open(const JournalPanel()),
@@ -162,6 +179,7 @@ class _BridgeScreenState extends State<BridgeScreen> {
               const SingleActivator(LogicalKeyboardKey.escape): () => ctl.select(null),
             },
       child: Focus(
+        focusNode: _focus,
         autofocus: true,
         child: Scaffold(
           body: Stack(children: [
