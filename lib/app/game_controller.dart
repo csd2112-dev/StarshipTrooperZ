@@ -121,8 +121,8 @@ class GameController extends ChangeNotifier {
     if (gs.isOver) go(Phase.ending);
   }
 
-  Resolution resolve(String optionId) {
-    final r = engine.resolve(optionId);
+  Resolution resolve(String optionId, {String? performer}) {
+    final r = engine.resolve(optionId, performer: performer);
     audio.play(r.check == null ? Sfx.decision : (r.check!.passed ? Sfx.success : Sfx.failure));
     final over = gs.isOver;
     _after(r);

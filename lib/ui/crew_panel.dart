@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../app/game_controller.dart';
 import '../content/crew.dart';
 import '../content/story.dart';
+import '../core/engine.dart';
 import '../core/model.dart';
+import '../core/rules.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -160,6 +162,12 @@ class _CrewPanelState extends State<CrewPanel> {
         KV('Strengths', d.strengths),
         KV('Weaknesses', d.weaknesses),
         KV('Values', kCrewValues[m.id] ?? ''),
+        if (kApproachAffinity[m.id] case final aff?) ...[
+          KV('Approves of', [for (final e in aff.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value - a.value)) e.key.label].join(', ')),
+          KV('Disapproves of', [for (final e in aff.entries.where((e) => e.value < 0).toList()..sort((a, b) => a.value - b.value)) e.key.label].join(', ')),
+        ],
+        if (m.loyalty >= GameEngine.devotedTrust) KV('Checks', '+5% when ${d.shortName} attempts one (devoted)'),
+        if (m.loyalty < GameEngine.faithlessTrust) KV('Checks', '−10% when ${d.shortName} attempts one (lost faith)'),
         if (memories.isNotEmpty) ...[
           const SizedBox(height: Space.l),
           const SectionLabel('Remembers'),

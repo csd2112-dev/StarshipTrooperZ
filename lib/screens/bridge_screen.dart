@@ -46,6 +46,9 @@ class _BridgeScreenState extends State<BridgeScreen> {
     }
   }
 
+  /// The scene shown last build, to spot a newly arrived one.
+  String? _lastSceneKey;
+
   bool get _overlayOpen =>
       ctl.pendingRecap || _report != null || _hails.isNotEmpty || _result != null || ctl.engine.currentScene != null;
 
@@ -67,12 +70,16 @@ class _BridgeScreenState extends State<BridgeScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 1180;
 
-    // A story scene interrupts whatever panel is open, so it is never hidden.
-    if (e.currentScene != null && !(ModalRoute.of(context)?.isCurrent ?? true)) {
+    // A story scene that arrives while a panel is open closes the panel, so it
+    // is never hidden. Only on arrival: menus opened from the scene itself
+    // (such as the performer picker) must stay open.
+    final sceneKey = e.currentScene == null ? null : '${e.currentScene!.id}#${ctl.gs.decisions.length}';
+    if (sceneKey != null && sceneKey != _lastSceneKey && !(ModalRoute.of(context)?.isCurrent ?? true)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
       });
     }
+    _lastSceneKey = sceneKey;
 
     Widget? overlay;
     if (ctl.pendingRecap) {
@@ -115,7 +122,7 @@ class _BridgeScreenState extends State<BridgeScreen> {
       overlay = SceneView(
         key: ValueKey('scene-${scene.id}-${ctl.gs.decisions.length}'),
         scene: scene,
-        onChoose: (id) => setState(() => _result = ctl.resolve(id)),
+        onChoose: (id, performer) => setState(() => _result = ctl.resolve(id, performer: performer)),
       );
     }
 

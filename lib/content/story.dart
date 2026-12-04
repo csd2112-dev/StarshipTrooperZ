@@ -18,14 +18,16 @@ final List<Scene> kRandomPool = [
 /// small trust shift when a decision has no explicit reaction from them, so
 /// every choice nudges the crew, and their preferences can be learned.
 const kApproachAffinity = <String, Map<Approach, int>>{
-  'varro': {Approach.tactical: 2, Approach.command: 1, Approach.scientific: -1},
-  'yessa': {Approach.moral: 2, Approach.crew: 1, Approach.tactical: -1},
-  'drex': {Approach.crew: 2, Approach.scientific: 1, Approach.command: -1},
-  'maren': {Approach.command: 1, Approach.tactical: 1, Approach.moral: 1},
-  'zhen': {Approach.scientific: 2, Approach.diplomatic: 1, Approach.tactical: -1},
-  'tomas': {Approach.crew: 2, Approach.moral: 1, Approach.command: -1},
-  'orvaine': {Approach.diplomatic: 2, Approach.scientific: 1, Approach.tactical: -1},
-  'cassara': {Approach.command: 2, Approach.tactical: 1, Approach.moral: -1},
+  // Each crew member likes two approaches and dislikes two (+2 +1 −1 −2), so
+  // no style of command pleases everyone.
+  'varro': {Approach.tactical: 2, Approach.command: 1, Approach.diplomatic: -1, Approach.scientific: -2},
+  'yessa': {Approach.moral: 2, Approach.crew: 1, Approach.command: -1, Approach.tactical: -2},
+  'drex': {Approach.crew: 2, Approach.scientific: 1, Approach.tactical: -1, Approach.command: -2},
+  'maren': {Approach.command: 2, Approach.moral: 1, Approach.scientific: -1, Approach.crew: -2},
+  'zhen': {Approach.scientific: 2, Approach.diplomatic: 1, Approach.command: -1, Approach.tactical: -2},
+  'tomas': {Approach.crew: 2, Approach.moral: 1, Approach.tactical: -1, Approach.command: -2},
+  'orvaine': {Approach.diplomatic: 2, Approach.scientific: 1, Approach.command: -1, Approach.tactical: -2},
+  'cassara': {Approach.command: 2, Approach.tactical: 1, Approach.crew: -1, Approach.moral: -2},
 };
 
 /// A short phrase describing what each crew member values (shown in profiles).
@@ -33,7 +35,7 @@ const kCrewValues = <String, String>{
   'varro': 'Values decisive, tactical command. Distrusts speculation.',
   'yessa': 'Values compassion and protecting people. Dislikes violence.',
   'drex': 'Values looking after the crew. Bristles at blind obedience.',
-  'maren': 'Values a clear chain of command and doing the right thing.',
+  'maren': 'Values a clear chain of command and doing the right thing. Dislikes bending rules for favourites.',
   'zhen': 'Values curiosity and dialogue. Hates shooting first.',
   'tomas': 'Values loyalty to the crew. Distrusts officers.',
   'orvaine': 'Values negotiation and knowledge. Dislikes force.',

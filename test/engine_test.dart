@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:starship_frontier/content/galaxy.dart';
+import 'package:starship_frontier/content/story.dart';
 import 'package:starship_frontier/core/engine.dart';
 import 'package:starship_frontier/core/model.dart';
 import 'package:starship_frontier/core/rules.dart';
@@ -366,6 +367,78 @@ void main() {
       final e = _newEngine();
       e.gs.pendingScenes.insert(0, 's_removed_scene');
       expect(e.currentScene?.id, 's_oslo_orders');
+    });
+  });
+
+  group('trust and performers', () {
+    const mid = Check(Skill.combat, 50, success: Outcome('a'), failure: Outcome('b'));
+
+    test('talk repairs trust but cannot build devotion', () {
+      expect(GameEngine.talkTrustGain(30), 3);
+      expect(GameEngine.talkTrustGain(60), 2);
+      expect(GameEngine.talkTrustGain(70), 1);
+      expect(GameEngine.talkTrustGain(80), 0);
+      final e = _newEngine();
+      e.gs.crewById('drex')!.loyalty = 80;
+      e.talk('drex');
+      expect(e.gs.crewById('drex')!.loyalty, 80);
+    });
+
+    test('very high trust fades a little each jump', () {
+      final e = _newEngine();
+      e.gs.pendingScenes.clear();
+      e.gs.crewById('zhen')!.loyalty = 90;
+      e.gs.crewById('drex')!.loyalty = 60;
+      e.travel('drift');
+      expect(e.gs.crewById('zhen')!.loyalty, lessThan(90));
+      expect(e.gs.crewById('drex')!.loyalty, greaterThanOrEqualTo(55));
+    });
+
+    test('devoted crew try harder; crew who lost faith do not', () {
+      final e = _newEngine();
+      const hard = Check(Skill.combat, 85, success: Outcome('a'), failure: Outcome('b'));
+      final varro = e.gs.crewById('varro')!;
+      varro.loyalty = 60;
+      final base = e.oddsFor(hard, 'varro').chance;
+      expect(base, inInclusiveRange(20, 80)); // well inside the clamp
+      varro.loyalty = 85;
+      expect(e.oddsFor(hard, 'varro').chance, base + 5);
+      varro.loyalty = 30;
+      expect(e.oddsFor(hard, 'varro').chance, base - 10);
+      expect(e.oddsFor(hard, 'varro').modifiers.join(), contains('lost faith'));
+    });
+
+    test('every candidate is offered, best first, commander included', () {
+      final e = _newEngine();
+      final c = e.candidates(mid);
+      expect(c.length, e.gs.aliveCrew.length + 1);
+      expect(c.map((o) => o.performerId), contains(GameEngine.commander));
+      for (var i = 1; i < c.length; i++) {
+        expect(c[i - 1].chance, greaterThanOrEqualTo(c[i].chance));
+      }
+      expect(e.odds(mid).performerId, c.first.performerId);
+    });
+
+    test('the chosen performer attempts the check and lives with the result', () {
+      for (var seed = 1; seed < 12; seed++) {
+        final e = _newEngine(seed: seed);
+        e.gs.pendingScenes
+          ..clear()
+          ..add('s_raiders');
+        final zhen = e.gs.crewById('zhen')!;
+        zhen.loyalty = 50;
+        final fearBefore = zhen.fear;
+        final opt = kScenes['s_raiders']!.options.firstWhere((o) => o.check != null);
+        final r = e.resolve(opt.id, performer: 'zhen');
+        expect(r.check!.performerId, 'zhen');
+        expect(r.check!.by, e.crewName('zhen'));
+        if (r.check!.passed) {
+          expect(zhen.loyalty, greaterThan(50 - 3)); // +2 for the task, minus any approach dislike
+          expect(r.changes.any((c) => c.label == 'Zhen trust' && c.delta == 2), isTrue);
+        } else {
+          expect(zhen.fear, greaterThanOrEqualTo(fearBefore + 6 - 3));
+        }
+      }
     });
   });
 }

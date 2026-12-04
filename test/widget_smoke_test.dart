@@ -109,6 +109,39 @@ void main() {
     expect(find.textContaining('WHAT DO YOU DO'), findsOneWidget);
   });
 
+  testWidgets('the player can choose who attempts a check', (t) async {
+    t.view.physicalSize = const Size(1440, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    final ctl = await _controller();
+    ctl.newGame(name: 'Ash', background: Background.civicOfficer, departure: Departure.vektaraStation);
+    ctl.engine.gs.pendingScenes
+      ..clear()
+      ..add('s_raiders');
+    ctl.go(Phase.bridge);
+    await t.pumpWidget(StarshipApp(controller: ctl));
+    await _settle(t);
+
+    final opt = ctl.engine.optionsFor(ctl.engine.currentScene!).firstWhere((v) => v.odds != null && !v.locked);
+    final best = opt.odds!.by;
+    // Pick someone other than the best-qualified performer.
+    final other = ctl.engine.candidates(opt.option.check!).firstWhere((c) => c.by != best);
+    final checks = ctl.engine.optionsFor(ctl.engine.currentScene!).where((v) => v.odds != null && !v.locked).toList();
+    await t.tap(find.byTooltip('Choose who attempts this').at(checks.indexOf(checks.firstWhere((v) => v.option.id == opt.option.id))));
+    await _settle(t);
+    expect(best, isNotEmpty);
+    await t.tap(find.text(other.by).last);
+    await _settle(t);
+    expect(find.text('${other.chance}%'), findsWidgets);
+
+    // The keyboard choice uses the picked performer too.
+    final index = ctl.engine.optionsFor(ctl.engine.currentScene!).indexWhere((v) => v.option.id == opt.option.id);
+    await t.sendKeyEvent(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + index));
+    await _settle(t);
+    expect(find.textContaining('check by ${other.by}'), findsOneWidget);
+  });
+
   testWidgets('continue restores a saved campaign', (t) async {
     t.view.physicalSize = const Size(1280, 800);
     t.view.devicePixelRatio = 1;

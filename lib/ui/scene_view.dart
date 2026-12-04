@@ -79,24 +79,42 @@ class SpeakerRow extends StatelessWidget {
 
 // ─── Decision ────────────────────────────────────────────────────────────────
 
-class SceneView extends StatelessWidget {
+class SceneView extends StatefulWidget {
   final Scene scene;
-  final void Function(String optionId) onChoose;
+
+  /// [performer] is who attempts a check (a crew id or GameEngine.commander);
+  /// null lets the best-qualified person do it.
+  final void Function(String optionId, String? performer) onChoose;
   const SceneView({super.key, required this.scene, required this.onChoose});
+
+  @override
+  State<SceneView> createState() => _SceneViewState();
+}
+
+class _SceneViewState extends State<SceneView> {
+  /// Option id → the performer the player picked for its check.
+  final _picked = <String, String>{};
+
+  void _choose(OptionView v) {
+    if (v.locked) return;
+    widget.onChoose(v.option.id, _picked[v.option.id]);
+  }
 
   @override
   Widget build(BuildContext context) {
     final ctl = GameScope.of(context);
     final e = ctl.engine;
+    final scene = widget.scene;
     final views = e.optionsFor(scene);
     final accent = sceneAccent(scene.kind);
+    final hasCheck = views.any((v) => v.odds != null && !v.locked);
     return CallbackShortcuts(
       bindings: {
         for (var i = 0; i < views.length && i < 9; i++)
           SingleActivator(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i)): () {
             // Never act on a scene hidden behind another panel.
             if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-            if (!views[i].locked) onChoose(views[i].option.id);
+            _choose(views[i]);
           },
       },
       child: GrabFocus(
@@ -112,7 +130,21 @@ class SceneView extends StatelessWidget {
               Padding(padding: const EdgeInsets.only(bottom: Space.m), child: Text(e.render(para), style: T.bodyL)),
             const SizedBox(height: Space.s),
             const SectionLabel('What do you do?'),
-            for (var i = 0; i < views.length; i++) _OptionCard(index: i + 1, view: views[i], onTap: () => onChoose(views[i].option.id)),
+            if (hasCheck)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.s),
+                child: Text('Pick who attempts a check with the name under its odds. Success builds that person\'s trust.',
+                    style: T.bodyS.copyWith(fontSize: 12)),
+              ),
+            for (var i = 0; i < views.length; i++)
+              _OptionCard(
+                index: i + 1,
+                view: views[i],
+                engine: e,
+                performer: _picked[views[i].option.id],
+                onPick: (id) => setState(() => _picked[views[i].option.id] = id),
+                onTap: () => _choose(views[i]),
+              ),
           ]),
         ),
       ),
@@ -123,8 +155,18 @@ class SceneView extends StatelessWidget {
 class _OptionCard extends StatefulWidget {
   final int index;
   final OptionView view;
+  final GameEngine engine;
+  final String? performer;
+  final ValueChanged<String> onPick;
   final VoidCallback onTap;
-  const _OptionCard({required this.index, required this.view, required this.onTap});
+  const _OptionCard({
+    required this.index,
+    required this.view,
+    required this.engine,
+    required this.performer,
+    required this.onPick,
+    required this.onTap,
+  });
 
   @override
   State<_OptionCard> createState() => _OptionCardState();
@@ -139,7 +181,8 @@ class _OptionCardState extends State<_OptionCard> {
     final o = v.option;
     final ac = approachColor(o.approach);
     final locked = v.locked;
-    final odds = v.odds;
+    final e = widget.engine;
+    final odds = v.odds == null ? null : (widget.performer == null ? v.odds! : e.oddsFor(o.check!, widget.performer!));
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.s),
       child: MouseRegion(
@@ -190,23 +233,74 @@ class _OptionCardState extends State<_OptionCard> {
               ),
               if (odds != null && !locked) ...[
                 const SizedBox(width: Space.m),
-                Tooltip(
-                  message: [
-                    'Best qualified: ${odds.by} (${o.check!.skill.label} ${odds.skillValue})',
-                    'Difficulty ${o.check!.difficulty}',
-                    ...odds.modifiers,
-                  ].join('\n'),
-                  child: Column(children: [
-                    Text('${odds.chance}%', style: T.h2.copyWith(fontSize: 22, color: C.forValue(odds.chance / 100))),
-                    Text(odds.by, style: T.bodyS.copyWith(fontSize: 12)),
-                  ]),
-                ),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Tooltip(
+                    message: [
+                      '${odds.by}: ${o.check!.skill.label} ${odds.skillValue} vs difficulty ${o.check!.difficulty}',
+                      ...odds.modifiers,
+                    ].join('\n'),
+                    child: Text('${odds.chance}%', style: T.h2.copyWith(fontSize: 22, color: C.forValue(odds.chance / 100))),
+                  ),
+                  _PerformerPicker(check: o.check!, current: odds, engine: e, onPick: widget.onPick),
+                ]),
               ],
             ]),
           ),
         ),
       ),
     );
+  }
+}
+
+/// The name under a check's odds; opens a list of everyone who could attempt it.
+class _PerformerPicker extends StatelessWidget {
+  final Check check;
+  final CheckOdds current;
+  final GameEngine engine;
+  final ValueChanged<String> onPick;
+  const _PerformerPicker({required this.check, required this.current, required this.engine, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) {
+    final options = engine.candidates(check);
+    return PopupMenuButton<String>(
+      tooltip: 'Choose who attempts this',
+      color: C.panelHi,
+      position: PopupMenuPosition.under,
+      onSelected: onPick,
+      itemBuilder: (_) => [
+        for (final c in options)
+          PopupMenuItem<String>(
+            value: c.performerId,
+            height: 40,
+            child: SizedBox(
+              width: 240,
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(c.by, style: T.bodyM.copyWith(fontWeight: c.performerId == current.performerId ? FontWeight.w700 : FontWeight.w500)),
+                    Text(_note(c), style: T.bodyS.copyWith(fontSize: 12)),
+                  ]),
+                ),
+                Text('${c.chance}%', style: T.numM.copyWith(color: C.forValue(c.chance / 100))),
+              ]),
+            ),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(current.by, style: T.bodyS.copyWith(fontSize: 12, color: C.cyan)),
+          const Icon(Icons.arrow_drop_down, size: 16, color: C.cyan),
+        ]),
+      ),
+    );
+  }
+
+  String _note(CheckOdds c) {
+    if (c.performerId == GameEngine.commander) return 'Commander · ${check.skill.label} ${c.skillValue}';
+    final m = engine.gs.crewById(c.performerId)!;
+    return '${m.trustLabel}${m.injured ? ' · injured' : ''} · ${check.skill.label} ${c.skillValue}';
   }
 }
 

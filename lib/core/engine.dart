@@ -26,10 +26,11 @@ class Notice {
 
 class CheckOdds {
   final int chance;
-  final String by; // display name of the best performer
+  final String by; // display name of the performer
+  final String performerId; // a crew id, or GameEngine.commander
   final int skillValue;
   final List<String> modifiers;
-  const CheckOdds(this.chance, this.by, this.skillValue, this.modifiers);
+  const CheckOdds(this.chance, this.by, this.skillValue, this.modifiers, {this.performerId = GameEngine.commander});
 }
 
 class OptionView {
@@ -46,7 +47,8 @@ class CheckResult {
   final int roll;
   final bool passed;
   final String by;
-  const CheckResult(this.skill, this.chance, this.roll, this.passed, this.by);
+  final String performerId;
+  const CheckResult(this.skill, this.chance, this.roll, this.passed, this.by, {this.performerId = GameEngine.commander});
 }
 
 class ReactionView {
@@ -413,6 +415,10 @@ class GameEngine {
   void _driftMorale() {
     final crew = gs.aliveCrew;
     final q = gs.upgrade(Upgrade.crewQuarters);
+    // The strain of the voyage: very high trust fades unless deeds renew it.
+    for (final c in crew) {
+      if (c.loyalty > highTrust) c.loyalty -= 1;
+    }
     if (gs.res(Resource.rations) == 0) {
       for (final c in crew) {
         c.hope = (c.hope - 6).clamp(0, 100);
@@ -538,33 +544,46 @@ class GameEngine {
             ),
       ];
 
-  CheckOdds odds(Check c) {
+  /// Performer id meaning "the commander does it personally".
+  static const commander = 'commander';
+
+  /// Trust bands that change how hard a crew member tries for you.
+  static const devotedTrust = 80, faithlessTrust = 40;
+
+  /// The best available performer's odds (what the game picks by default).
+  CheckOdds odds(Check c) => candidates(c).first;
+
+  /// Odds for the commander and every crew member aboard, best first.
+  List<CheckOdds> candidates(Check c) {
+    final all = [oddsFor(c, commander), for (final m in gs.aliveCrew) oddsFor(c, m.id)];
+    all.sort((a, b) => b.chance != a.chance ? b.chance - a.chance : (a.performerId == commander ? 1 : 0) - (b.performerId == commander ? 1 : 0));
+    return all;
+  }
+
+  /// Odds if [performerId] (a crew id or [commander]) takes this check.
+  CheckOdds oddsFor(Check c, String performerId) {
     final mods = <String>[];
-    var best = -999;
-    var by = 'You';
-    var value = 0;
-    final commander = 35 + (gs.background.bonusSkill == c.skill ? 15 : 0);
-    best = 50 + (commander - c.difficulty) * 2;
-    value = commander;
-    for (final m in gs.aliveCrew) {
-      final v = m.skill(c.skill);
-      var p = 50 + (v - c.difficulty) * 2;
-      if (m.injured) p -= 15;
-      if (p > best) {
-        best = p;
-        by = crewName(m.id);
-        value = v;
-      }
-    }
-    if (by != 'You') {
-      final m = gs.aliveCrew.firstWhere((m) => crewName(m.id) == by);
-      if (m.injured) mods.add('$by injured −15%');
-    }
-    var chance = best;
+    var chance = 0;
     void mod(int v, String label) {
       if (v == 0) return;
       chance += v;
       mods.add('$label ${v > 0 ? '+' : '−'}${v.abs()}%');
+    }
+
+    final String by;
+    final int value;
+    final m = performerId == commander ? null : gs.crewById(performerId);
+    if (m == null || !m.alive) {
+      by = 'You';
+      value = 35 + (gs.background.bonusSkill == c.skill ? 15 : 0);
+      chance = 50 + (value - c.difficulty) * 2;
+    } else {
+      by = crewName(m.id);
+      value = m.skill(c.skill);
+      chance = 50 + (value - c.difficulty) * 2;
+      if (m.injured) mod(-15, '$by injured');
+      if (m.loyalty >= devotedTrust) mod(5, '$by devoted to you');
+      if (m.loyalty < faithlessTrust) mod(-10, '$by has lost faith');
     }
 
     mod((gs.rank - 1) * 2, 'Command rank');
@@ -584,10 +603,12 @@ class GameEngine {
       case Skill.tech:
         break;
     }
-    return CheckOdds(chance.clamp(5, 95), by, value, mods);
+    return CheckOdds(chance.clamp(5, 95), by, value, mods, performerId: m == null || !m.alive ? commander : m.id);
   }
 
-  Resolution resolve(String optionId) {
+  /// Resolve an option. For a check, [performer] picks who attempts it (a crew
+  /// id or [commander]); by default the best-qualified person does.
+  Resolution resolve(String optionId, {String? performer}) {
     final scene = currentScene;
     if (scene == null) throw StateError('No scene to resolve');
     final view = optionsFor(scene).where((v) => v.option.id == optionId).firstOrNull;
@@ -599,10 +620,10 @@ class GameEngine {
     Outcome outcome;
     CheckResult? check;
     if (opt.check != null) {
-      final o = view.odds!;
+      final o = performer == null ? view.odds! : oddsFor(opt.check!, performer);
       final roll = gs.nextRandom(100);
       final passed = roll < o.chance;
-      check = CheckResult(opt.check!.skill, o.chance, roll, passed, o.by);
+      check = CheckResult(opt.check!.skill, o.chance, roll, passed, o.by, performerId: o.performerId);
       outcome = passed ? opt.check!.success : opt.check!.failure;
     } else {
       outcome = opt.outcome!;
@@ -612,6 +633,7 @@ class GameEngine {
     gs.seenScenes.add(scene.id);
     _applyAll(outcome.effects);
     _gainXp(check == null ? 5 : (check.passed ? 12 : 6));
+    if (check != null && check.performerId != commander) _performerAftermath(check);
 
     // Crew reactions: explicit lines first, then quiet approach preferences.
     final reactions = <ReactionView>[];
@@ -816,7 +838,27 @@ class GameEngine {
     if (actual != 0) _changes.add(Change(s.label, actual, good: s == Stat.tension ? actual < 0 : actual > 0));
   }
 
+  /// Being trusted with a task and pulling it off builds trust; failing it
+  /// weighs on the person who tried.
+  void _performerAftermath(CheckResult check) {
+    final c = gs.crewById(check.performerId);
+    final def = kCrew[check.performerId];
+    if (c == null || def == null || !c.alive) return;
+    if (check.passed) {
+      _shiftLoyalty(c, 2);
+      _changes.add(Change('${def.shortName} trust', 2, good: true));
+    } else {
+      c.fear = (c.fear + 6).clamp(0, 100);
+      _changes.add(Change('${def.shortName} stress', 6, good: false));
+    }
+  }
+
+  /// Trust above this is hard to raise further and slowly fades without deeds.
+  static const highTrust = 75;
+
   void _shiftLoyalty(CrewMember c, int delta) {
+    // Devotion is earned slowly: gains are halved once trust is already high.
+    if (delta > 0 && c.loyalty >= highTrust) delta = (delta + 1) ~/ 2;
     if (delta < 0) {
       final q = gs.upgrade(Upgrade.crewQuarters);
       delta = (delta * (1 - 0.2 * q)).round();
@@ -1079,10 +1121,12 @@ class GameEngine {
     final counted = c.lastTalkDay != gs.day;
     if (counted) {
       c.lastTalkDay = gs.day;
-      _shiftLoyalty(c, 3);
+      // Conversation repairs trust; only deeds build devotion.
+      final gain = talkTrustGain(c.loyalty);
+      _shiftLoyalty(c, gain);
       c.fear = (c.fear - 3).clamp(0, 100);
       c.hope = (c.hope + 2).clamp(0, 100);
-      _changes.add(Change('${def.shortName} trust', 3, good: true));
+      if (gain > 0) _changes.add(Change('${def.shortName} trust', gain, good: true));
       _changes.add(Change('${def.shortName} stress', -3, good: true));
       if (gs.stat(Stat.tension) > 0) _addStat(Stat.tension, -1);
     }
@@ -1090,6 +1134,9 @@ class GameEngine {
     _checkFlagSteps();
     return TalkResult(render(line), counted, changes: _takeChanges(), notices: _takeNotices());
   }
+
+  /// Trust gained from a conversation, by current trust.
+  static int talkTrustGain(int loyalty) => loyalty < 50 ? 3 : loyalty < 65 ? 2 : loyalty < 75 ? 1 : 0;
 
   bool canTalk(String crewId) => gs.crewById(crewId)?.lastTalkDay != gs.day;
 

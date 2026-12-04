@@ -94,7 +94,9 @@ class Bot {
   }
 
   final mins = <String, int>{};
+  final trustAtChapter = <int, int>{};
   void track() {
+    trustAtChapter.putIfAbsent(gs.chapter, () => gs.avgLoyalty.round());
     void m(String k, int v) => mins[k] = (mins[k] == null || v < mins[k]!) ? v : mins[k]!;
     m('fuel', gs.res(Resource.fuel));
     m('rations', gs.res(Resource.rations));
@@ -219,6 +221,7 @@ void main() {
     final missionsDone = <int>[];
     var softLocks = 0;
     final minStats = <String, List<int>>{};
+    final trust = <String, List<int>>{}; // style.metric -> values
     const runsPerStyle = 150;
     for (final style in Style.values) {
       for (var i = 0; i < runsPerStyle; i++) {
@@ -235,6 +238,12 @@ void main() {
               'fuel=${gs.res(Resource.fuel)} pending=${gs.pendingScenes}');
           continue;
         }
+        void t(String k, int v) => (trust['${style.name}.$k'] ??= []).add(v);
+        if (bot.trustAtChapter[3] != null) t('ch3', bot.trustAtChapter[3]!);
+        if (bot.trustAtChapter[5] != null) t('ch5', bot.trustAtChapter[5]!);
+        t('end', gs.avgLoyalty.round());
+        t('lowTrustCrew', gs.aliveCrew.where((c) => c.loyalty < 50).length);
+        t('devotedCrew', gs.aliveCrew.where((c) => c.loyalty >= GameEngine.devotedTrust).length);
         for (final k in bot.mins.keys) {
           (minStats['${style.name}.$k'] ??= []).add(bot.mins[k]!);
         }
@@ -270,6 +279,10 @@ void main() {
       final l = minStats[k]!..sort();
       // ignore: avoid_print
       print('  min $k: p10=${l[l.length ~/ 10]} median=${l[l.length ~/ 2]}');
+    }
+    for (final k in trust.keys) {
+      // ignore: avoid_print
+      print('  trust $k: avg ${avg(trust[k]!).toStringAsFixed(1)}');
     }
     expect(softLocks, 0);
     for (final e in GameEngine.storyEndings) {
