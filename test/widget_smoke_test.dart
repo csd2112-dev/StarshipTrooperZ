@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:starship_frontier/app/brand.dart';
 import 'package:starship_frontier/app/game_controller.dart';
 import 'package:starship_frontier/core/model.dart';
 import 'package:starship_frontier/main.dart';
@@ -31,7 +32,7 @@ void main() {
     await t.pumpWidget(StarshipApp(controller: ctl));
     await _settle(t);
 
-    expect(find.text('STARSHIP TROOPERZ'), findsOneWidget);
+    expect(find.text(kGameTitle.toUpperCase()), findsOneWidget);
     expect(find.text('CONTINUE'), findsNothing, reason: 'no save yet');
     await t.tap(find.text('NEW CAMPAIGN'));
     await _settle(t);

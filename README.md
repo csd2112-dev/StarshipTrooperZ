@@ -40,3 +40,13 @@ flutter test test/campaign_sim_test.dart --reporter expanded   # also prints the
 1. Add a `Scene` in `lib/content/scenes_*.dart`, using `Cond` and `Eff` from `lib/core/rules.dart`.
 2. Hook it up through a mission step, an `Arrival` in `galaxy.dart`, or a `QueueScene` effect.
 3. Run `flutter test`. `content_test.dart` rejects unknown ids, scenes that cannot be reached, and scenes with no usable option.
+
+## Renaming the game
+
+The final title is still to be decided. The current name is close to an existing franchise, so rename before any public release:
+
+```bash
+dart run tool/rename.dart "New Title"
+```
+
+This updates `lib/app/brand.dart` (used by every screen), the browser tab and web manifest, the Windows window title, the pubspec description and this README's heading. Package and folder names (`starship_frontier`) are not shown to players and stay as they are.

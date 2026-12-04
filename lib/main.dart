@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app/brand.dart';
 import 'app/game_controller.dart';
 import 'screens/bridge_screen.dart';
 import 'screens/ending_screen.dart';
@@ -31,7 +32,7 @@ class StarshipApp extends StatelessWidget {
   Widget build(BuildContext context) => GameScope(
         controller: controller,
         child: MaterialApp(
-          title: 'Starship TrooperZ',
+          title: kGameTitle,
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
           home: const _Root(),

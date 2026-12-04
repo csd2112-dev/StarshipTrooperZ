@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/brand.dart';
 import '../app/game_controller.dart';
 import '../services/audio_service.dart';
 import '../ui/journal_panel.dart';
@@ -26,9 +27,9 @@ class TitleScreen extends StatelessWidget {
                 child: Image.asset('assets/images/ship_hero.png', fit: BoxFit.contain),
               ),
               const SizedBox(height: Space.l),
-              Text('STARSHIP TROOPERZ', style: T.h1.copyWith(fontSize: size.width < 600 ? 34 : 52, letterSpacing: 6), textAlign: TextAlign.center),
+              Text(kGameTitle.toUpperCase(), style: T.h1.copyWith(fontSize: size.width < 600 ? 34 : 52, letterSpacing: 6), textAlign: TextAlign.center),
               const SizedBox(height: Space.s),
-              Text('Five sectors. One sealed core. Every choice is yours.',
+              Text(kGameTagline,
                   style: T.bodyL.copyWith(color: C.textDim), textAlign: TextAlign.center),
               const SizedBox(height: Space.xxl),
               SizedBox(
