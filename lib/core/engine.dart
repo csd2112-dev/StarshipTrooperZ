@@ -480,7 +480,7 @@ class GameEngine {
 
     // Random event, only if nothing scripted is happening.
     if (gs.pendingScenes.length == queuedBefore && gs.chapter < 5 && gs.jumps - gs.lastEventJump >= 2) {
-      if (gs.nextRandom(100) < 40) {
+      if (gs.nextRandom(100) < randomEventChance) {
         final pool = kRandomPool.where((s) => !gs.seenScenes.contains(s.id) && (s.when?.test(gs) ?? true)).toList();
         if (pool.isNotEmpty) {
           final total = pool.fold<int>(0, (a, s) => a + s.weight);
@@ -497,6 +497,9 @@ class GameEngine {
       }
     }
   }
+
+  /// Chance (%) of a random event on a quiet arrival, at most every 2 jumps.
+  static const randomEventChance = 65;
 
   void _queue(String sceneId) {
     if (!gs.pendingScenes.contains(sceneId)) gs.pendingScenes.add(sceneId);

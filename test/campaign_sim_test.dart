@@ -7,6 +7,7 @@ import 'dart:collection';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:starship_frontier/content/codex.dart';
 import 'package:starship_frontier/content/galaxy.dart';
+import 'package:starship_frontier/content/story.dart';
 import 'package:starship_frontier/core/engine.dart';
 import 'package:starship_frontier/core/model.dart';
 import 'package:starship_frontier/core/rules.dart';
@@ -222,6 +223,7 @@ void main() {
     var softLocks = 0;
     final minStats = <String, List<int>>{};
     final trust = <String, List<int>>{}; // style.metric -> values
+    final randomSeen = {for (final sc in kRandomPool) sc.id: 0};
     const runsPerStyle = 150;
     for (final style in Style.values) {
       for (var i = 0; i < runsPerStyle; i++) {
@@ -242,6 +244,9 @@ void main() {
         if (bot.trustAtChapter[3] != null) t('ch3', bot.trustAtChapter[3]!);
         if (bot.trustAtChapter[5] != null) t('ch5', bot.trustAtChapter[5]!);
         t('end', gs.avgLoyalty.round());
+        for (final id in randomSeen.keys) {
+          if (gs.seenScenes.contains(id)) randomSeen[id] = randomSeen[id]! + 1;
+        }
         t('lowTrustCrew', gs.aliveCrew.where((c) => c.loyalty < 50).length);
         t('devotedCrew', gs.aliveCrew.where((c) => c.loyalty >= GameEngine.devotedTrust).length);
         for (final k in bot.mins.keys) {
@@ -284,7 +289,12 @@ void main() {
       // ignore: avoid_print
       print('  trust $k: avg ${avg(trust[k]!).toStringAsFixed(1)}');
     }
+    // ignore: avoid_print
+    print('Random events seen (runs): $randomSeen');
     expect(softLocks, 0);
+    for (final e in randomSeen.entries) {
+      expect(e.value, greaterThan(0), reason: 'random event ${e.key} never fired');
+    }
     for (final e in GameEngine.storyEndings) {
       expect(endings[e] ?? 0, greaterThan(0), reason: 'ending $e never reached');
     }
