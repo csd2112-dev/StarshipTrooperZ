@@ -1,16 +1,42 @@
-# starship_frontier
+# Starship TrooperZ
 
-A new Flutter project.
+A narrative sci-fi exploration RPG built with Flutter, for the web and Windows. You command the *ACV Meridian* across a fogged frontier and decide what to do with an alien core the Accord wants silenced. Your crew remember every choice you make.
 
-## Getting Started
+## Run
 
-This project is a starting point for a Flutter application.
+```bash
+flutter pub get
+flutter run -d chrome          # or -d windows
+```
 
-A few resources to get you started if this is your first Flutter project:
+Release web build. Always clean first, because incremental builds can drop the asset manifests:
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```bash
+rm -rf build/web && flutter build web --release --no-wasm-dry-run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Test
+
+```bash
+flutter analyze
+flutter test                                        # 41 tests, including a 600-run campaign simulation
+flutter test test/campaign_sim_test.dart --reporter expanded   # also prints the balance statistics
+```
+
+## Layout
+
+| Path | Contents |
+|------|----------|
+| `lib/core` | Pure-Dart model, rules and `GameEngine`. No Flutter imports. |
+| `lib/content` | Galaxy, scenes, missions, crew, items and epilogues, written as data. |
+| `lib/services` | Save (autosave, backup, checkpoints, settings) and audio. |
+| `lib/app` | `GameController`: the UI's only route into the engine. |
+| `lib/ui`, `lib/screens` | Design tokens, widgets, panels and screens. |
+| `tool/` | `make_save.dart` (generates a mid-campaign save for QA) and the Blender sprite render script. |
+| `docs/` | [Audit and engine evaluation](docs/AUDIT.md) · [Design blueprint](docs/DESIGN.md) · [QA report](docs/QA_REPORT.md) |
+
+## Adding content
+
+1. Add a `Scene` in `lib/content/scenes_*.dart`, using `Cond` and `Eff` from `lib/core/rules.dart`.
+2. Hook it up through a mission step, an `Arrival` in `galaxy.dart`, or a `QueueScene` effect.
+3. Run `flutter test`. `content_test.dart` rejects unknown ids, scenes that cannot be reached, and scenes with no usable option.

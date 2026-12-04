@@ -1,0 +1,121 @@
+# Starship TrooperZ: QA Report
+
+*Branch `polish-phase1` · Flutter 3.35.3 · checked on 2026-12-04.*
+
+## Summary
+
+| Check | Result |
+|-------|--------|
+| `flutter analyze` | No issues |
+| `flutter test` | **41 / 41 pass** |
+| Campaign simulation | 600 full campaigns, **0 soft-locks**, all 3 story endings reachable |
+| Browser playtests (release web build) | Every screen and phase exercised, **0 console errors** |
+| Save safety | Autosave, backup fallback, chapter checkpoints and legacy-id tolerance are all tested |
+
+**Verdict:** the game can be played from start to finish, can be won, and can be lost. Every mission can be completed. The remaining items are tuning and polish, not blockers.
+
+## 1. Automated tests
+
+| File | Tests | What it guarantees |
+|------|------:|--------------------|
+| `content_test.dart` | 5 | Scene ids are unique. Every scene has a usable option. Every effect and condition points at content that exists. Lanes are symmetric. Every mission scene can be reached. Every crew member has full talk lines and an epilogue. |
+| `engine_test.dart` | 27 | Chapter 1 setup. Background and departure modifiers. Mission progression, including the immediate trigger when you are already at the location. Transit events fire once. One crew member per station. Fuel formula. Story-gated and hidden systems. BFS routes. Locked options. Odds clamping. Determinism. All 3 failure endings and their warnings. The trade-post grace stop. The beacon. Prices that react to the story. Scans. Items. The medic's supply use. The munitions penalty. Talk limits. Trust from approaches. A path through the blockade with no allies. JSON round-trip. Unknown scene ids are skipped. |
+| `save_service_test.dart` | 4 | Round-trip save. A corrupt save falls back to the backup. The checkpoint is kept separate from the autosave. Bad settings data is tolerated. |
+| `widget_smoke_test.dart` | 4 | Full flow from title to first jump. A scene closes any open panel. Continue shows the recap, and **Enter dismisses it** (a regression test for the focus bug found today). The narrow layout does not overflow. |
+| `campaign_sim_test.dart` | 1 | 4 bot styles × 150 seeded runs through the real engine (see §2). |
+
+Run it with: `flutter test`. The simulation's statistics are printed when you add `--reporter expanded`.
+
+## 2. Campaign simulation
+
+Four bots play complete campaigns with seeded randomness across all three departures:
+
+- **random**: makes any legal choice.
+- **obedient**: always follows Accord orders.
+- **truthSeeker**: pursues what the core is saying.
+- **crewFirst**: puts the crew first.
+
+| Bot | Accord hero | The truth | Roughneck legend | Stranded |
+|-----|-----:|-----:|-----:|-----:|
+| random | 32 | 16 | 102 | 0 |
+| obedient | 150 | 0 | 0 | 0 |
+| truthSeeker | 0 | 148 | 0 | 2 |
+| crewFirst | 0 | 0 | 149 | 1 |
+| **Total** | **182** | **164** | **251** | **3** |
+
+- **Winning runs** average 14.7 in-game days and 11.3 jumps.
+- **Missions:** about 9.5 completed per run.
+- **Soft-locks:** 0. A soft-lock means no legal action can move the game forward.
+- **Losses:** 0.5% of runs. All three were *stranded* in Chapters 4 and 5, after the bot chose not to resupply.
+
+**Resource pressure** (lowest value reached per run; 10th percentile / median):
+
+| Bot | Fuel | Rations | Life support | Hull | Trust |
+|-----|------|---------|--------------|------|-------|
+| random | 4 / 17 | 5 / 39 | 52 / 68 | 38 / 58 | 53 / 57 |
+| obedient | 11 / 30 | 15 / 33 | 36 / 56 | 47 / 65 | 44 / 54 |
+| truthSeeker | 5 / 23 | 15 / 33 | 36 / 56 | 53 / 65 | 54 / 57 |
+| crewFirst | 13 / 29 | 20 / 34 | 38 / 56 | 51 / 64 | 54 / 57 |
+
+**What this shows:**
+
+- Each bot style lands on the ending you would expect, so decisions really do decide the outcome.
+- Fuel and rations get tight, but a player who reads the warnings survives. Rule 7 (no meaningless decisions) and rule 6 (no missions that cannot be completed) are both met.
+
+## 3. Browser playtests
+
+All playtests used the release web build (`flutter build web --release`). They were driven by Playwright and checked by screenshot, at 1440×900 and 1000×760. Mid-campaign states were loaded with `tool/make_save.dart`.
+
+**Screens covered:**
+
+- Title, with and without a save.
+- Setup and intro.
+- Chapter 1 bridge, tutorial, first decision and result.
+- Crew panel, talk and duty assignment.
+- Jump, travel report and hails.
+- Chapter 3 bridge.
+- Journal: Story, Missions, Decisions and Codex tabs.
+- Ship, Cargo and Commander tabs.
+- Trade and shipyard.
+- Settings.
+- Chapter 5 recap, blockade and High Director scene.
+- Ending with epilogues.
+- Narrow layout.
+
+### Defects found by playtesting and fixed
+
+| # | Defect | Fix |
+|---|--------|-----|
+| 1 | A story scene could fire while the crew panel was open. The panel kept focus, so a key press chose an option the player never saw. | Scenes now close any open panel. Scene keys only work when the scene's route is current. A widget test covers this. |
+| 2 | **Enter and number keys did nothing on the recap, report, hail and scene overlays.** The bridge's own `autofocus` took focus first, and Flutter ignores a later `autofocus`. | Added the `GrabFocus` widget, which requests focus explicitly when it appears. A widget test now dismisses the recap with Enter (it fails on the old code). |
+| 3 | Continue showed a stale recap: the backup was written before the main save. | The main slot is now written first. Tested. |
+| 4 | Talk lines showed doubled quotation marks. | Removed the extra wrapping. |
+| 5 | Toast timers could fire after the bridge was disposed. | Timers are cancelled in `dispose`. |
+| 6 | Layout overflows: tag chips, long key/value rows, and a toast paint crash (rounded corners with mixed border colours). | Text is now flexible, long values stack, and the toast uses a uniform border. |
+| 7 | "Piloting check" hints were attached to engineering (tech) rolls, which the engineer performs. | Hints now describe the engineering roll the player actually sees. |
+| 8 | A web build with missing asset manifests (404s). | An incremental-build quirk. Always run `rm -rf build/web` before `flutter build web`. |
+
+### Balance changes from testing
+
+- **First pass: no bot ever lost.** Upkeep was raised, transit hazards were made harsher, and the medic now uses supplies.
+- **Risk of soft-locks.** Added the emergency beacon and the one-time grace stop when limping into a trade post.
+
+## 4. Known issues and risks
+
+| Severity | Issue | Recommendation |
+|----------|-------|----------------|
+| 🟡 Design | Trust climbs easily (average about 79 by Chapter 3), so the mutiny ending is rare in practice. | Give a stronger reaction to choices the crew dislikes, or decay trust slowly toward 50. |
+| 🟡 Design | Crew assignment means duty stations and "best crew member performs the check". You cannot send a chosen crew member on a specific mission. | Add an away-team pick for flagged scenes. The engine already resolves performers by id. |
+| 🟡 Content | 26 authored scenes and 5 random events. A second playthrough repeats a lot of text. | Add about 10 more random events and one more side mission per sector. |
+| 🟡 Audio | The 12 sound files are a synthesized placeholder set. | Replace them with produced audio. The filenames and the `Sfx` enum stay the same. |
+| 🔴 Legal | The title "Starship TrooperZ" is close to an existing franchise. `../shipimage.jpg` and the `tie_fighter` reference art are third-party designs. | Rename before any public release. Neither asset is used in the build; keep it that way. |
+
+## 5. How to verify
+
+```bash
+cd starship_frontier
+flutter analyze
+flutter test
+rm -rf build/web && flutter build web --release --no-wasm-dry-run
+dart run tool/make_save.dart 4          # prints a Chapter 4 save as JSON (for loading into localStorage)
+```
